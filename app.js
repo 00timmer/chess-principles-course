@@ -234,6 +234,12 @@
   });
   $('#homeBtn').addEventListener('click', () => showSpecial('map'));
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+  // 目录打开时，点目录以外的任何地方就关闭目录
+  document.addEventListener('pointerdown', (e) => {
+    if (!document.body.classList.contains('nav-open')) return;
+    if (e.target.closest('#nav') || e.target.closest('#menuBtn')) return;
+    document.body.classList.remove('nav-open');
+  }, true);
 
   /* ---------- 左侧目录 ---------- */
   function renderNav() {
