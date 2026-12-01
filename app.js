@@ -1322,7 +1322,7 @@
       if (LEARNERS.length) h += `<select id="svPath">${LEARNERS.map(([id, n]) => `<option value="${id}">${ZL(`${n} 的学习路线（按他的对局数据排序）`, `${n}’s path (ordered by his games)`)}</option>`).join('')}<option value="">${ZL('通用学习路线', 'General path')}</option></select>`;
       h += `<div class="btns"><button class="pri" data-svcreate="1">${ZL('建立并开始', 'Create and start')}</button><button data-svcancel="1">${ZL('取消', 'Cancel')}</button></div></div>`;
     } else h += `<div class="btns"><button class="pri big" data-svnew="1">+ ${ZL('新存档', 'New save')}</button></div>`;
-    if (LEARNERS.length) h += `<p class="muted">${ZL('“学习路线”决定这个存档按什么顺序学：按 一位 1600 分学生自己的弱点、按 Elvin 自己的弱点，或者通用顺序。换路线不会清掉已经学过的进度，只是改变“下一课”是哪一课。', '“Path” sets the order this save studies in: by one 1600 student’s weaknesses, by Elvin’s, or a general order. Changing it keeps all progress; it only changes which lesson comes next.')}</p>`;
+    if (LEARNERS.length) h += `<p class="muted">${ZL(`“学习路线”决定这个存档按什么顺序学：${LEARNERS.map(([, n]) => `按 ${n} 自己的弱点`).join('、')}，或者通用顺序。换路线不会清掉已经学过的进度，只是改变“下一课”是哪一课。`, `“Path” sets the order this save studies in: ${LEARNERS.map(([, n]) => `by ${n}’s weaknesses`).join(', ')}, or a general order. Changing it keeps all progress; it only changes which lesson comes next.`)}</p>`;
     h += `<p class="muted">${ZL('存档只存在这台设备的浏览器里。换手机或电脑，要在那台设备上重新建存档。', 'Saves live in this browser only. On another phone or computer, create the save there.')}</p>`;
     $('#lesson').innerHTML = h;
   }
