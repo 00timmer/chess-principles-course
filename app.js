@@ -285,7 +285,7 @@
   /* ---------- 顶栏 ---------- */
   function renderTabs() {
     const cur = st.lesson ? (lessonSection[st.lesson] && st.section) : st.section;
-    const primary = ['today', 'review', learner(), 'library'];
+    const primary = ['today', 'review', ...(learner() ? [learner()] : LEARNERS.map(([id]) => id)), 'library'];
     $('#tabs').innerHTML = SECTIONS.filter((S) => primary.includes(S.id) || S.id === cur).map((S) => {
       let badge = '';
       if (S.id === 'review') { const n = todayCount(); if (n) badge = `<span class="badge">${n}</span>`; }
@@ -457,6 +457,16 @@
   /* ---------- 复习（遗忘曲线 · 间隔重复，见 srs.js） ---------- */
   const SRS = window.SRS;
   const ZL = (zh, en) => (lang === 'zh' ? zh : en);
+  // 网页里的弹窗（confirm/prompt）在有些地方会被浏览器挡掉，所以改成“按两次”：第一次按钮变成“再点一次确认”，5 秒内再点才执行
+  const armed = {};
+  function confirmTwice(btn, key) {
+    if (armed[key] && Date.now() - armed[key] < 5000) { delete armed[key]; return true; }
+    armed[key] = Date.now();
+    btn.dataset.orig = btn.dataset.orig || btn.innerHTML;
+    btn.innerHTML = ZL('⚠️ 再点一次确认（不能恢复）', '⚠️ Tap again to confirm (cannot undo)'); btn.classList.add('armed');
+    setTimeout(() => { if (btn.isConnected && armed[key]) { btn.innerHTML = btn.dataset.orig; btn.classList.remove('armed'); delete armed[key]; } }, 5000);
+    return false;
+  }
   const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
   const NO_REVIEW = new Set(['rules-pieces', 'rules-special', 'rules-end', 'notation']);
   prog.srs = prog.srs || {}; prog.revlog = prog.revlog || {};
@@ -797,7 +807,7 @@
     const rs = e.target.closest('[data-rreset]');
     if (rs) {
       const all = rs.dataset.rreset === 'all';
-      if (!confirm(all ? ZL('确定清空全部学习进度吗？看过的课、练习、★、复习和出声思考记录都会清掉，不能恢复。', 'Clear ALL progress? Lessons, exercises, ★, review and think-aloud history will be erased. This cannot be undone.') : ZL('确定清空复习记录吗？复习卡会从头开始，看过的课不受影响。', 'Clear review records? Cards start over; studied lessons are kept.'))) return true;
+      if (!confirmTwice(rs, 'reset-' + rs.dataset.rreset)) return true;
       prog.srs = {}; prog.revlog = {}; prog.cards = {};
       if (all) { prog.visited = {}; prog.solved = {}; prog.fey = {}; prog.think = []; prog.reviews = []; prog.days = {}; }
       CARDS = null;
@@ -1299,6 +1309,7 @@
       const d = store.get('mastery-progress:' + p.id, {}) || {};
       const stars = Object.values(d.fey || {}).filter((f) => f && f.heard).length, seen = Object.keys(d.visited || {}).length, cards = Object.keys(d.srs || {}).length;
       const cur = p.id === profId;
+      if (sv.renaming === p.id) { h += `<div class="save cur"><div class="pgrow"><input id="svRename" value="${esc(p.name)}"><button class="pri" data-svrenok="${p.id}">${ZL('保存名字', 'Save name')}</button><button data-svrencancel="1">${ZL('取消', 'Cancel')}</button></div></div>`; continue; }
       h += `<div class="save ${cur ? 'cur' : ''}"><div><b>${esc(p.name)}</b>${cur ? ` <span class="nowtag">${ZL('正在用', 'in use')}</span>` : ''}<div class="muted">${PATH_NAME(p.learner)} · ${ZL(`看过 ${seen} 课 · ★ ${stars} · 复习卡 ${cards} 张`, `${seen} lessons seen · ★ ${stars} · ${cards} review cards`)}${p.last ? ' · ' + ZL('上次', 'last') + ' ' + new Date(p.last).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en') : ''}</div></div><div class="btns">${cur ? '' : `<button class="pri" data-svload="${p.id}">${ZL('继续这个存档', 'Continue')}</button>`}<button data-svren="${p.id}">${ZL('改名', 'Rename')}</button>${LEARNERS.length ? `<button data-svpath="${p.id}">${ZL('换路线', 'Change path')}</button>` : ''}${cur ? '' : `<button data-svdel="${p.id}" class="g0">${ZL('删除', 'Delete')}</button>`}</div></div>`;
     }
     h += '</div>';
@@ -1323,13 +1334,16 @@
       switchTo(p.id); return true;
     }
     const rn = e.target.closest('[data-svren]');
-    if (rn) { const p = profiles.find((x) => x.id === rn.dataset.svren); const n = prompt(ZL('新名字：', 'New name:'), p.name); if (n && n.trim()) { p.name = n.trim(); store.set('mastery-profiles', profiles); renderSaves(); } return true; }
+    if (rn) { sv.renaming = rn.dataset.svren; renderSaves(); const i = document.getElementById('svRename'); if (i) { i.focus(); i.select(); } return true; }
+    const rok = e.target.closest('[data-svrenok]');
+    if (rok) { const p = profiles.find((x) => x.id === rok.dataset.svrenok); const n = (document.getElementById('svRename').value || '').trim(); if (n) { p.name = n; store.set('mastery-profiles', profiles); } sv.renaming = null; renderSaves(); renderNav(); return true; }
+    if (e.target.closest('[data-svrencancel]')) { sv.renaming = null; renderSaves(); return true; }
     const pa = e.target.closest('[data-svpath]');
     if (pa) { const p = profiles.find((x) => x.id === pa.dataset.svpath); const opts = [...LEARNERS.map(([id]) => id), '']; p.learner = opts[(opts.indexOf(p.learner || '') + 1) % opts.length]; store.set('mastery-profiles', profiles); renderTabs(); renderSaves(); return true; }
     const dl = e.target.closest('[data-svdel]');
     if (dl) {
       const p = profiles.find((x) => x.id === dl.dataset.svdel);
-      if (!confirm(ZL(`确定删除存档“${p.name}”吗？这个存档里的所有进度都会清掉，不能恢复。`, `Delete the save “${p.name}”? All its progress will be erased and cannot be recovered.`))) return true;
+      if (!confirmTwice(dl, 'del-' + p.id)) return true;
       profiles.splice(profiles.indexOf(p), 1); store.set('mastery-profiles', profiles);
       try { localStorage.removeItem('mastery-progress:' + p.id); } catch (err) { /* ignore */ }
       renderSaves(); return true;
@@ -1399,7 +1413,7 @@
   }
   function dadClick(e) {
     const ok = e.target.closest('[data-dadok]'); if (ok) { const f = prog.fey[ok.dataset.dadok]; f.heard = Date.now(); delete f.pending; delete f.redo; saveProg(); renderDad(); renderTabs(); return true; }
-    const rd = e.target.closest('[data-dadredo]'); if (rd) { const f = prog.fey[rd.dataset.dadredo]; const note = prompt(ZL('想告诉他哪里没讲清楚？（可以不写）', 'What wasn’t clear? (optional)'), ''); delete f.pending; f.redo = Date.now(); if (note) f.redoNote = note; saveProg(); renderDad(); return true; }
+    const rd = e.target.closest('[data-dadredo]'); if (rd) { const f = prog.fey[rd.dataset.dadredo]; delete f.pending; f.redo = Date.now(); saveProg(); renderDad(); return true; }
     if (e.target.closest('[data-dadcopy]')) { copyText(daySummary(window.SRS.dayNum(Date.now())), document.getElementById('dadMsg')); return true; }
     return false;
   }
@@ -1564,7 +1578,7 @@
     const rs = e.target.closest('[data-reset]');
     if (rs) {
       const lid = rs.dataset.reset;
-      if (!confirm(lang === 'zh' ? '把这一课的进度清空？（看过、练习、费曼讲解都会清掉，符号改回空白）' : 'Clear this lesson’s progress? (visited, exercises and the Feynman check are all cleared)')) return;
+      if (!confirmTwice(rs, 'lesson-' + lid)) return;
       delete prog.visited[lid]; delete prog.fey[lid];
       for (const k of Object.keys(prog.solved)) if (k.startsWith(lid + '#')) delete prog.solved[k];
       saveProg(); renderLesson(); renderNav(); activate(st.active, false);

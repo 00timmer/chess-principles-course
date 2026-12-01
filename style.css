@@ -539,3 +539,4 @@ ol.today button.pri { background: var(--accent); color: #fff; border-color: var(
 a.btn { text-decoration: none; color: var(--ink); display: inline-block; }
 .libc { grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
 .libc span:last-child { grid-column: 1 / -1; }
+button.armed { background: var(--red) !important; color: #fff !important; border-color: var(--red) !important; }
