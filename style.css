@@ -634,10 +634,12 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 /* 字号放大时，棋盘也跟着放大一点（不超过屏幕宽） */
 :root { --zoom: 1; }
 
-/* 字号按钮（Aa）：把内容区整体放大/缩小并重新排版；顶栏不变 */
-.lesson { container-type: inline-size; zoom: var(--zoom, 1); }
-.nav, .bp-title, .bp-body { zoom: var(--zoom, 1); }
 .focusbar { top: calc((env(safe-area-inset-top, 0px) + var(--topH, 56px)) / var(--zoom, 1)); }
 /* 棋盘面板被放进课文里的时候（窄屏），已经跟着课文一起放大了，不要再放大一次 */
 .lesson .board-panel { --sz: min(calc(100cqw - 24px), 520px); }
+
+/* 字号按钮（Aa）：把内容区整体放大并重新排版；顶栏不变（iPad 上已确认放大有效） */
+.lesson { container-type: inline-size; zoom: var(--zoom, 1); }
+.nav, .bp-title, .bp-body { zoom: var(--zoom, 1); }
 .lesson .bp-title, .lesson .bp-body { zoom: 1; }
+.lang:disabled { opacity: .35; cursor: default; } #zoomOut, #zoomBtn { padding: 4px 8px; }

@@ -337,12 +337,18 @@
     else showSpecial(st.section);
   });
   // 字号：在 claude.ai 里双指缩放只能放大外面的页面，这里直接把字放大并重新排版，往下滑就能看到全部
-  const ZOOMS = [1, 1.15, 1.3, 1.5, 0.85];
-  const baseFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  // 用 CSS zoom 放大内容区（iPad 上改根字号不一定生效，zoom 一定生效，并且会重新排版）
-  const applyZoom = (z) => { document.documentElement.style.setProperty('--zoom', z); $('#zoomBtn') && ($('#zoomBtn').textContent = z === 1 ? 'Aa' : `Aa ${Math.round(z * 100)}%`); };
+  // 字号：A+ 一步一步放大，A− 一步一步缩回去（最小就是 100%：iPad 上比 100% 更小时内容显示不出来）
+  const ZOOMS = [1, 1.15, 1.3, 1.5];
+  const applyZoom = (z) => {
+    document.documentElement.style.setProperty('--zoom', z);
+    const up = $('#zoomBtn'), down = $('#zoomOut');
+    if (up) { up.textContent = z === 1 ? 'A+' : `A+ ${Math.round(z * 100)}%`; up.disabled = z === ZOOMS[ZOOMS.length - 1]; }
+    if (down) down.disabled = z === 1;
+  };
   let zoom = store.get('mastery-zoom', 1); if (!ZOOMS.includes(zoom)) zoom = 1; applyZoom(zoom);
-  if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => { zoom = ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (typeof setTopH === 'function') setTimeout(setTopH, 0); });
+  const stepZoom = (d) => { const k = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); zoom = ZOOMS[k]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (typeof setTopH === 'function') setTimeout(setTopH, 0); };
+  if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => stepZoom(1));
+  if ($('#zoomOut')) $('#zoomOut').addEventListener('click', () => stepZoom(-1));
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   // 目录打开时，点目录以外的任何地方就关闭目录
