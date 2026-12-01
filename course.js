@@ -11,7 +11,7 @@
       id: 'evan', name: Z('开局实战', 'Repertoire'),
       chapters: [
         { name: Z('来自他最近 9 个月的 114 局 rapid', 'From his last 9 months: 114 rapid games'), topics: topics(['ev-notebook']) },
-        { name: Z('① 时间紧张时出错（60% 的大失误，13 局超时）', '① Mistakes in time trouble (60% of big mistakes, 13 losses on time)'), topics: topics(['ev-time', 'pz-mix']) },
+        { name: Z('① 时间紧张时出错（60% 的大失误，13 局超时）', '① Mistakes in time trouble (60% of big mistakes, 13 losses on time)'), topics: topics(['ev-time', 'p-routine', 'pz-mix']) },
         { name: Z('② 赢棋没赢下来（27% 的大失误）', '② Throwing away won positions (27% of big mistakes)'), topics: topics(['pzl-pr-defense', 'pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
         { name: Z('③ 残局（一半的大失误）', '③ Endgames (half the big mistakes)'), topics: topics(['pr-endgame', 'e-active-king', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'pz-pawn-end', 'pz-rook-end']) },
         { name: Z('④ 漏看威胁、子走到被吃的格子（17%）', '④ Missed threats, pieces left en prise (17%)'), topics: topics(['p-think', 'p-count', 'pz-hanging', 'pz-mate', 'pzl-p-king', 'pz-patterns']) },
@@ -39,7 +39,7 @@
         { name: Z('开局原则', 'Opening principles'), topics: topics(['p-center', 'p-contest', 'p-develop', 'p-king', 'p-castle', 'p-tempo']) },
         { name: Z('中局原则（详细课在“战略”标签）', 'Middlegame principles (full lessons in Strategy)'), topics: topics(['st-center', 's-bishops', 'st-b-over-n', 'st-n-over-b', 'st-bishop-pair', 'st-opp-bishops', 's-files', 'st-files-attack', 's-pawns', 'st-passed-iqp', 'st-weak-squares', 'st-blockade']) },
         { name: Z('残局原则（详细课在“残局”标签）', 'Endgame principles (full lessons in Endgame)'), topics: topics(['e-active-king', 'e-passed', 'e-zugzwang', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'eg-rook-multi', 'eg-multi', 'eg-transition']) },
-        { name: Z('思考方法', 'How to think'), topics: topics(['p-think', 'p-count', 'p-trade', 'p-pressure', 'ev-time']) },
+        { name: Z('思考方法', 'How to think'), topics: topics(['p-think', 'p-routine', 'p-count', 'p-trade', 'p-pressure', 'ev-time']) },
       ],
     },
     {
@@ -112,7 +112,7 @@
       { name: Z('棋理大全', 'Principles library'), color: '#5b4b8a', children: ['pr-opening*', 'pr-middlegame*', 'pr-tactics*', 'pr-endgame*', 'pr-practical*', 'pr-defense*', 'pr-structures', 'pr-attack', 'pr-calculation*', 'pr-endtheory'] },
       { name: Z('规则', 'Rules'), color: '#8a7f72', who: 'dad', children: ['rules-pieces', 'rules-special', 'rules-end', 'notation'] },
       { name: Z('开局原则', 'Opening principles'), color: '#c0622f', children: ['p-center*', 'p-contest*', 'p-develop*', 'p-king*', 'p-castle*', 'p-tempo*'] },
-      { name: Z('思考方法', 'How to think'), color: '#b8892a', children: ['p-think*', 'p-count*', 'p-trade*', 'p-pressure'] },
+      { name: Z('思考方法', 'How to think'), color: '#b8892a', children: ['p-think*', 'p-routine*', 'p-count*', 'p-trade*', 'p-pressure'] },
       { name: Z('战术谜题', 'Tactics'), color: '#a5522c', children: ['pz-hanging*', 'pz-defend*', 'pz-mate*', 'pz-endgame*', 'pz-fork', 'pz-pin', 'pz-skewer', 'pz-discovered', 'pz-double-check', 'pz-remove-defender', 'pz-deflection', 'pz-attraction', 'pz-xray', 'pz-interference', 'pz-clearance', 'pz-intermezzo', 'pz-quiet', 'pz-sacrifice', 'pz-f7', 'pz-exposed-king', 'pz-kingside', 'pz-queenside', 'pz-patterns', 'pz-patterns2', 'pz-pawn-end', 'pz-rook-end', 'pz-minor-end', 'pz-queen-end', 'pz-promotion', 'pz-zugzwang', 'pz-opening', 'pz-mix'] },
       { name: Z('开局实战', 'Openings'), color: '#4f8a3c', children: ['o-italian', 'o-black-e4', 'o-black-d4'] },
       { name: Z('中局战略', 'Strategy'), color: '#2f7a8a', children: ['s-bishops', 'st-opp-bishops', 'st-blockade', 'st-b-over-n', 'st-n-over-b', 'st-bishop-pair', 'st-long-diag', 's-files', 'st-files-attack', 'st-weak-squares', 'st-weak-complex', 's-pawns', 'st-passed-iqp', 'st-center*'] },
