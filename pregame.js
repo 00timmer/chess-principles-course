@@ -12,7 +12,7 @@
       lines: [Z('短易位，快又稳', 'Castle short: quick and safe'), Z('长易位，车上 d 线', 'Castle long: rook to the d-file'), Z('兵推出去那一边，王别住进去', 'Where the pawns have pushed, the king won’t live'), Z('异侧易位，比谁快', 'Opposite sides: it’s a race')],
       why: Z('王去兵完整的一边；拿不准就短易位。', 'The king goes where the pawns are intact; when unsure, castle short.') },
     { icon: '⏱', title: Z('时间口诀', 'Clock rhyme'), link: 'ev-time',
-      lines: [Z('开局快，关键慢', 'Fast in the opening, slow at key moments'), Z('二十步，剩一半', 'At move 20, half the time left'), Z('两分钟，只求安全', 'Under two minutes: just play safe')],
+      lines: [Z('开局快，关键慢', 'Fast in the opening, slow at key moments'), Z('二十步，剩一半', 'At move 20, half the time left'), Z('两分钟，只求安全', 'Under two minutes: just play safe'), Z('长考最多三次，先问关不关键', 'Three long thinks at most: is it critical?'), Z('开局一完，先念计划', 'Opening done: say your plan')],
       why: Z('一位 1600 分学生最近 9 个月的慢棋里，60% 的大失误发生在时间紧张时。', 'In the last 9 months of rapid, 60% of his big mistakes came when short on time.') },
     { icon: '🛡', title: Z('赢棋口诀', 'Winning rhyme'), link: 'pz-defend',
       lines: [Z('越赢越要小心', 'The more you’re winning, the more careful'), Z('先看他的反击', 'Look at his counterplay first'), Z('挡完一个，再看第二', 'Stop one threat, then look for the second')],
