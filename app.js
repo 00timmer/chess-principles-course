@@ -15,13 +15,35 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
   };
-  const prog = Object.assign({ solved: {}, visited: {}, fey: {}, cards: {}, collapsed: {} }, store.get('mastery-progress', {}));
-  const saveProg = () => store.set('mastery-progress', prog);
+  /* ---------- 存档：像游戏一样，每个人一个存档，进度互不影响 ---------- */
+  const profiles = store.get('mastery-profiles', null) || (() => {
+    // 第一次：把以前的进度变成“存档 1”
+    const p = [{ id: 'p1', name: '存档 1', learner: store.get('mastery-learner', ''), created: Date.now(), last: Date.now() }];
+    const old = store.get('mastery-progress', null); if (old) store.set('mastery-progress:p1', old);
+    store.set('mastery-profiles', p); store.set('mastery-profile', 'p1');
+    return p;
+  })();
+  let profId = store.get('mastery-profile', profiles[0] && profiles[0].id);
+  if (!profiles.some((p) => p.id === profId)) { profId = profiles[0].id; store.set('mastery-profile', profId); }
+  const profile = () => profiles.find((p) => p.id === profId);
+  const PKEY = 'mastery-progress:' + profId;
+  const prog = Object.assign({ solved: {}, visited: {}, fey: {}, cards: {}, collapsed: {} }, store.get(PKEY, {}));
+  const saveProg = () => { store.set(PKEY, prog); const p = profile(); if (p) { p.last = Date.now(); store.set('mastery-profiles', profiles); } };
   // 同时开了两个标签页（或两个窗口）时：另一个页面保存了进度，这里马上同步，避免旧数据把新数据盖掉
   window.addEventListener('storage', (e) => {
-    if (e.key !== 'mastery-progress' || !e.newValue) return;
+    if (e.key === 'mastery-profile' && e.newValue && JSON.parse(e.newValue) !== profId) { location.reload(); return; }
+    if (e.key !== PKEY || !e.newValue) return;
     try { const fresh = JSON.parse(e.newValue); for (const k of Object.keys(prog)) if (!(k in fresh)) delete prog[k]; Object.assign(prog, fresh); } catch (err) { /* ignore */ }
   });
+
+  /* ---------- 每天的学习记录（爸爸不在旁边时也知道他学了什么） ---------- */
+  prog.days = prog.days || {};
+  const dayRec = () => { const d = window.SRS.dayNum(Date.now()); return (prog.days[d] = prog.days[d] || { sec: 0, ls: [], ex: 0, rv: 0, rvok: 0, pz: 0, pzok: 0, th: 0, pg: 0, ex2: [] }); };
+  const logDay = (k, n = 1) => { const r = dayRec(); r[k] = (r[k] || 0) + n; };
+  // 只算真的在用的时间：页面在前台，而且 2 分钟内点过、滑过或按过键
+  let lastAct = Date.now();
+  for (const ev of ['pointerdown', 'keydown', 'scroll', 'touchstart']) window.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true });
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000) { logDay('sec', 20); saveProg(); } }, 20000);
 
   /* ---------- 语言 ---------- */
   let lang = store.get('mastery-lang', 'zh');
@@ -178,6 +200,10 @@
     }
   }
 
+  // “今天”放在最前面（打开就看到），“资料库”放在最后：其他标签平时收起来
+  if (!SECTIONS.some((x) => x.id === 'today')) SECTIONS.unshift({ id: 'today', name: { zh: '今天', en: 'Today' }, special: 'today' });
+  if (!SECTIONS.some((x) => x.id === 'library')) SECTIONS.push({ id: 'library', name: { zh: '资料库', en: 'Library' }, special: 'library' });
+
   /* ---------- 课程索引 ---------- */
   const lessonSection = {}, lessonCrumb = {}, order = [], inSection = {};
   for (const S of SECTIONS) for (const c of S.chapters || []) for (const tp of c.topics) for (const l of tp.lessons) {
@@ -194,6 +220,7 @@
     const L = LESSONS[lid];
     const f = prog.fey[lid];
     if (f && f.heard) return 'mastered';
+    if (f && f.pending) return 'self';
     const tasks = L.blocks.map((b, i) => [b, i]).filter(([b]) => isTask(b));
     if (tasks.length && tasks.every(([, i]) => prog.solved[`${lid}#${i}`])) return 'done';
     return prog.visited[lid] ? 'seen' : '';
@@ -204,13 +231,18 @@
   /* ---------- 路由 ---------- */
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
+    if (!h || h === 'today') return showSpecial('today');
+    if (h === 'library') return showSpecial('library');
+    if (h === 'saves') return showSpecial('saves');
+    if (h === 'log') return showSpecial('log');
+    if (h === 'map') return showSpecial('map');
     if (h === 'review') return showSpecial('review');
     if (h === 'pregame') return showSpecial('pregame');
     if (h === 'think') return showSpecial('think');
     if (h === 'postgame') return showSpecial('postgame');
     if (LESSONS[h]) return go(h, false);
     const m = h.match(/^(.+)@(\d+)$/); if (m && LESSONS[m[1]]) return goPk(m[1], +m[2], false);
-    return showSpecial('map');
+    return showSpecial('today');
   }
   window.addEventListener('hashchange', route);
   function setHash(h) { if (decodeURIComponent(location.hash.slice(1)) !== h) history.pushState(null, '', '#' + h); }
@@ -218,20 +250,22 @@
   function showSpecial(id) {
     st.section = id; st.lesson = null; st.P = null; st.active = -1;
     document.body.classList.add('wide');
-    if (id === 'map') { if (location.hash) history.pushState(null, '', location.pathname + location.search); }
+    if (id === 'today') { if (location.hash) history.pushState(null, '', location.pathname + location.search); }
     else setHash(id);
     document.body.classList.remove('nav-open');
     renderTabs(); renderNav();
     hidePanel();
-    if (id === 'map') renderMap(); else if (id === 'pregame') renderPregame(); else if (id === 'think') renderThink(); else if (id === 'postgame') renderPostgame(); else renderReview();
+    if (id === 'today') renderToday(); else if (id === 'library') renderLibrary(); else if (id === 'saves') renderSaves(); else if (id === 'log') renderDad(); else if (id === 'map') renderMap(); else if (id === 'pregame') renderPregame(); else if (id === 'think') renderThink(); else if (id === 'postgame') renderPostgame(); else renderReview();
     window.scrollTo({ top: 0 });
   }
 
   function go(lid, push = true) {
-    if (!LESSONS[lid]) return showSpecial('map');
+    if (!LESSONS[lid]) return showSpecial('today');
     document.body.classList.remove('wide', 'nav-open');
     st.lesson = lid; st.section = (inSection[lid] && inSection[lid][st.section]) ? st.section : (lessonSection[lid] || st.section);
-    prog.visited[lid] = prog.visited[lid] || Date.now(); saveProg();
+    prog.visited[lid] = prog.visited[lid] || Date.now();
+    { const r = dayRec(); if (!r.ls.includes(lid)) r.ls.push(lid); }
+    saveProg();
     if (push) setHash(lid);
     renderTabs(); renderNav(); renderLesson();
     const first = LESSONS[lid].blocks.findIndex((b) => ['board', 'quiz', 'practice', 'trainer'].includes(b.t) || (b.t === 'choice' && b.fen));
@@ -250,7 +284,9 @@
 
   /* ---------- 顶栏 ---------- */
   function renderTabs() {
-    $('#tabs').innerHTML = SECTIONS.map((S) => {
+    const cur = st.lesson ? (lessonSection[st.lesson] && st.section) : st.section;
+    const primary = ['today', 'review', learner(), 'library'];
+    $('#tabs').innerHTML = SECTIONS.filter((S) => primary.includes(S.id) || S.id === cur).map((S) => {
       let badge = '';
       if (S.id === 'review') { const n = todayCount(); if (n) badge = `<span class="badge">${n}</span>`; }
       return `<button data-sec="${S.id}" class="${S.id === st.section ? 'on' : ''}">${T(S.name)}${badge}</button>`;
@@ -271,7 +307,7 @@
     if (st.lesson) { const a = st.active; renderTabs(); renderNav(); renderLesson(); activate(a, false); }
     else showSpecial(st.section);
   });
-  $('#homeBtn').addEventListener('click', () => showSpecial('map'));
+  $('#homeBtn').addEventListener('click', () => showSpecial('today'));
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   // 目录打开时，点目录以外的任何地方就关闭目录
   document.addEventListener('pointerdown', (e) => {
@@ -286,7 +322,7 @@
     if (!S || !S.chapters) { $('#nav').innerHTML = quickNav(); return; }
     let h = quickNav() + `<div class="chap sec">${T(S.name)}</div>`;
     if (S.book) h += `<div class="bookname">${T(S.book)}</div>`;
-    h += `<div class="legend">${lang === 'zh' ? '<span>空白 没看过</span><span>○ 看过</span><span>✓ 练习全做对</span><span>★ 讲给爸爸听懂了</span>' : '<span>blank = not opened</span><span>○ opened</span><span>✓ all exercises solved</span><span>★ explained to Dad</span>'}</div>`;
+    h += `<div class="legend">${lang === 'zh' ? '<span>空白 没看过</span><span>○ 看过</span><span>✓ 练习全做对</span><span>✍ 自己讲完了</span><span>★ 讲给爸爸听懂了</span>' : '<span>blank = not opened</span><span>○ opened</span><span>✓ all exercises solved</span><span>✍ self-explained</span><span>★ explained to Dad</span>'}</div>`;
     for (const c of S.chapters) {
       h += `<div class="chap">${esc(T(c.name))}</div>`;
       for (const tp0 of c.topics) {
@@ -298,7 +334,7 @@
         if (tp.lessons.length > 1 && tp.title) h += `<div class="sub">${esc(T(tp.title))}</div>`;
         for (const l of tp.lessons) {
           const s = lessonState(l);
-          const mark = s === 'mastered' ? '★' : s === 'done' ? '✓' : s === 'seen' ? '○' : '';
+          const mark = s === 'mastered' ? '★' : s === 'self' ? '✍' : s === 'done' ? '✓' : s === 'seen' ? '○' : '';
           const label = tp.lessons.length > 1 || !tp.title ? T(LESSONS[l].title) : T(tp.title);
           h += `<a href="#${l}" data-l="${l}" class="${l === st.lesson ? 'on' : ''}"><span class="st s-${s}">${mark}</span>${esc(label)}</a>`;
           if (tp0.list) LESSONS[l].blocks.forEach((b) => { if (b.pk !== undefined) h += `<a href="#${l}@${b.pk}" data-l="${l}" data-pk="${b.pk}" class="pk">${esc(T(b.text))}</a>`; });
@@ -311,6 +347,10 @@
   function quickNav() {
     const n = todayCount(), on = (id) => (!st.lesson && st.section === id ? 'on' : '');
     let h = `<div class="chap">${lang === 'zh' ? '快捷入口' : 'Shortcuts'}</div><div class="quick">`;
+    h += `<a href="#today" class="${on('today')}"><span class="st">📅</span>${lang === 'zh' ? '今天学什么' : 'Today'}</a>`;
+    h += `<a href="#log" class="${on('log')}"><span class="st">📊</span>${lang === 'zh' ? '我的学习记录' : 'My study log'}</a>`;
+    h += `<a href="#saves" class="${on('saves')}"><span class="st">💾</span>${lang === 'zh' ? `存档：${esc((profile() || {}).name || '')}` : `Save: ${esc((profile() || {}).name || '')}`}</a>`;
+    h += `<a href="#library" class="${on('library')}"><span class="st">📚</span>${lang === 'zh' ? '资料库（全部内容）' : 'Library (everything)'}</a>`;
     h += `<a href="#map" class="${on('map')}"><span class="st">🗺</span>${lang === 'zh' ? '思维导图' : 'Mind map'}</a>`;
     h += `<a href="#review" class="${on('review')}"><span class="st">🔁</span>${lang === 'zh' ? '复习' : 'Review'}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
     h += `<a href="#think" class="${on('think')}"><span class="st">⏱</span>${lang === 'zh' ? '出声思考（限时练习）' : 'Think-aloud drill'}</a>`;
@@ -743,6 +783,7 @@
       prog.srs[c.key] = SRS.next(old, g, now);
       const d = SRS.dayNum(now), lg = prog.revlog[d] = prog.revlog[d] || { n: 0, ok: 0, nw: 0 };
       lg.n++; if (g > 1) lg.ok++; if (!old) lg.nw++;
+      logDay('rv'); if (g > 1) logDay('rvok');
       // 忘了的卡：今天隔几张再来一次（不再改变间隔）
       if (g === 1) { rv.again.add(c.key); rv.queue.splice(Math.min(4, rv.queue.length), 0, c); }
       saveProg();
@@ -758,7 +799,7 @@
       const all = rs.dataset.rreset === 'all';
       if (!confirm(all ? ZL('确定清空全部学习进度吗？看过的课、练习、★、复习和出声思考记录都会清掉，不能恢复。', 'Clear ALL progress? Lessons, exercises, ★, review and think-aloud history will be erased. This cannot be undone.') : ZL('确定清空复习记录吗？复习卡会从头开始，看过的课不受影响。', 'Clear review records? Cards start over; studied lessons are kept.'))) return true;
       prog.srs = {}; prog.revlog = {}; prog.cards = {};
-      if (all) { prog.visited = {}; prog.solved = {}; prog.fey = {}; prog.think = []; prog.reviews = []; }
+      if (all) { prog.visited = {}; prog.solved = {}; prog.fey = {}; prog.think = []; prog.reviews = []; prog.days = {}; }
       CARDS = null;
       saveProg(); rv.queue = null; rv.cs = null; rv.view = 'today';
       renderReview(); renderTabs();
@@ -893,7 +934,7 @@
     th.end = Date.now(); th.phase = 'done'; th.played = san;
     const okMove = san && th.pos.best.some((a) => norm(a) === norm(san));
     const rec = { d: Date.now(), kind: th.pos.kind, budget: th.budget, used: th.end - th.t0, steps: th.log.map((x) => x.k), waste: Object.assign({}, th.waste), prin: th.prin || 0, ok: th.pos.kind === 'quiet' ? null : !!okMove, played: san };
-    prog.think.push(rec); if (prog.think.length > 200) prog.think.shift(); saveProg();
+    prog.think.push(rec); if (prog.think.length > 200) prog.think.shift(); logDay('th'); saveProg();
     th.rec = rec;
     renderThink();
   }
@@ -1133,7 +1174,7 @@
     if (e.target.closest('[data-pgadd]')) { pg.edit.moments.push({}); renderPostgame(); return true; }
     if (e.target.closest('[data-pgsave]')) {
       const i = prog.reviews.findIndex((x) => x.id === pg.edit.id);
-      if (i >= 0) prog.reviews[i] = pg.edit; else prog.reviews.push(pg.edit);
+      if (i >= 0) prog.reviews[i] = pg.edit; else { prog.reviews.push(pg.edit); logDay('pg'); }
       saveProg(); pg.edit = null; CARDS = null; rv.queue = null; renderPostgame(); renderTabs(); return true;
     }
     if (e.target.closest('[data-pgcopy]')) {
@@ -1154,6 +1195,214 @@
   $('#lesson').addEventListener('input', (e) => { if (st.section === 'postgame') pgInput(e); });
   $('#lesson').addEventListener('change', (e) => { if (st.section === 'postgame') pgInput(e); });
 
+
+  const Z = (zh, en) => ({ zh, en });
+  /* ---------- 今天：每天打开就知道学什么（学习路线 + 今天的任务），以及资料库 ---------- */
+  // 学习者来自课程里带 learner 的标签（私人版才有）
+  const LEARNERS = SECTIONS.filter((S) => S.learner).map((S) => [S.id, S.learner]);
+  const learner = () => { const x = (profile() || {}).learner || ''; return LEARNERS.some(([id]) => id === x) ? x : ''; };
+  // 学习路线：学习者自己那个标签的章节顺序（已经按他的弱点排好）；没有选人时，用“棋理”标签里的详细课
+  function pathStages() {
+    const S = SECTIONS.find((x) => x.id === (learner() || 'principles'));
+    if (!S) return [];
+    const chaps = learner() ? S.chapters : S.chapters.filter((c) => c.topics.some((tp) => !tp.list) && c.topics.some((tp) => tp.lessons.length));
+    return chaps.map((c) => ({ name: c.name, lessons: [...new Set(c.topics.flatMap((tp) => (tp.list ? [] : tp.lessons)).filter((l) => LESSONS[l] && l !== 'refs'))] })).filter((s) => s.lessons.length);
+  }
+  function nextLesson() {
+    for (const [si, s] of pathStages().entries()) for (const l of s.lessons) if (lessonState(l) !== 'mastered' && !(prog.fey[l] && prog.fey[l].pending)) return { lid: l, si };
+    return null;
+  }
+  // 这一课相关的谜题组（课里的“🧩 相关战术谜题”链接）
+  function puzzleFor(lid) {
+    for (const b of LESSONS[lid].blocks) { const m = b.t === 'tip' && /🧩/.test(T(b.html) || '') && /href="#([\w-]+)"/.exec(T(b.html)); if (m && LESSONS[m[1]]) return m[1]; }
+    return LESSONS['pz-mix'] ? 'pz-mix' : null;
+  }
+  const LIB = [
+    ['map', '🗺', Z('思维导图', 'Mind map'), Z('整个课程的全貌：每一课和它的“为什么”。想知道“还有什么没学”时看。', 'The whole course at a glance with each lesson’s “why”. Use it to see what’s left.')],
+    ['principles', '📜', Z('棋理', 'Principles'), Z('102 条棋理（开局、中局、战术、残局、实战、防守、兵形、进攻、计算、残局理论），每条有目标、为什么、好处、坏处和出处。', '102 principles across ten areas, each with goal, why, benefit, cost and source.')],
+    ['openings', '♟', Z('开局', 'Openings'), Z('他正在用的开局（每一步为什么）、开局之后的计划卡、对方很懂时怎么办。', 'His openings move by move, plan cards for after the opening, and what to do against prepared opponents.')],
+    ['strategy', '🧭', Z('战略', 'Strategy'), Z('中局怎么定计划：好象坏象、开放线、弱格、中心、通路兵与孤兵。', 'Middlegame planning: good and bad bishops, open files, weak squares, the centre, passed and isolated pawns.')],
+    ['endgame', '♔', Z('残局', 'Endgames'), Z('从王兵残局到车残局、轻子残局：必须会的理论局面和技巧。', 'From king-and-pawn to rook and minor-piece endings: the must-know positions and techniques.')],
+    ['tactics', '🧩', Z('战术谜题', 'Tactics'), Z('2100 道 lichess 谜题：按棋理、按开局、按战术主题分组。', '2,100 lichess puzzles grouped by principle, opening and tactical theme.')],
+    ['#think', '⏱', Z('出声思考', 'Think-aloud drill'), Z('限时练五步思考流程，爸爸记录他漏了哪一步、时间花在哪里。每周 2–3 次。', 'Timed practice of the five-step routine; Dad records skipped steps and wasted time. 2–3 times a week.')],
+    ['#postgame', '✍', Z('赛后复盘', 'Post-game review'), Z('每盘慢棋、线下比赛以后填：关键时刻、错误类型、为什么看到了还这样走；可以复制给老师。', 'After every slow or OTB game: key moments, error types, why a seen mistake was still played; copy for the teacher.')],
+    ['pregame', '📣', Z('赛前口诀', 'Pre-game rhymes'), Z('比赛前 1 分钟念一遍；表格写着什么时候想起哪一句。', 'Read them a minute before a game; the table says which one to recall when.')],
+    ['#refs', '📚', Z('参考书目', 'References'), Z('这些棋理出自哪些经典书，以及怎么检查它们是对的。', 'Which classic books the principles come from, and how they were checked.')],
+    ['rules', '📏', Z('规则', 'Rules'), Z('给爸爸的零基础规则课：棋子怎么走、特殊规则、记谱。', 'Rules from zero for Dad: how pieces move, special rules, notation.')],
+    ['blind', '🙈', Z('盲棋', 'Blindfold'), Z('不看棋盘也能想象局面：帮助计算。', 'Picture the board without seeing it: helps calculation.')],
+    ...SECTIONS.filter((S) => S.learner).map((S) => [S.id, '👦', S.name, S.blurb || S.name]),
+  ].filter(([id]) => id.startsWith('#') ? LESSONS[id.slice(1)] || ['#think', '#postgame'].includes(id) : SECTIONS.some((S) => S.id === id));
+  // 其他没写进上面列表的标签，也放进资料库
+  for (const S of SECTIONS) if (!S.special && !LIB.some(([id]) => id === S.id)) LIB.push([S.id, '📂', S.name, S.blurb || S.name]);
+  function renderLibrary() {
+    let h = `<h1>${ZL('资料库', 'Library')}</h1><p>${ZL('所有内容都在这里。每天学什么，看“今天”就够了；想查某一类内容时再来这里。', 'Everything lives here. For what to study each day, “Today” is enough; come here to look something up.')}</p><div class="lib">`;
+    for (const [id, ic, name, desc] of LIB) h += `<a class="libc" href="#${id.startsWith('#') ? id.slice(1) : ''}" ${id.startsWith('#') ? '' : `data-libsec="${id}"`}><span class="lic">${ic}</span><b>${esc(T(name))}</b><span>${esc(T(desc))}</span></a>`;
+    $('#lesson').innerHTML = h + '</div>';
+  }
+  function renderToday() {
+    const who = learner(), name = (LEARNERS.find(([id]) => id === who) || [])[1];
+    const now = new Date();
+    let h = `<h1>${ZL('今天学什么', 'What to study today')}</h1>`;
+    h += `<div class="who">💾 ${ZL('存档', 'Save')}：<b>${esc((profile() || {}).name || '')}</b>${who ? ZL(`（${name} 的学习路线）`, ` (${name}’s path)`) : ZL('（通用学习路线）', ' (general path)')} <a href="#saves">${ZL('换存档 / 新存档', 'Switch / new save')} →</a></div>`;
+    const stages = pathStages(), nx = nextLesson();
+    const all = stages.flatMap((s) => s.lessons), done = all.filter((l) => lessonState(l) === 'mastered').length;
+    const due = todayCount(), lg = todayLog(), reviewDone = !due && lg.n > 0;
+    const thinkWeek = prog.think.filter((r) => Date.now() - r.d < 7 * DAY).length;
+    const pz = nx && puzzleFor(nx.lid);
+    const step = (ok, ic, title, body, btn) => `<li class="${ok ? 'ok' : ''}"><span class="tk">${ok ? '✓' : ic}</span><div><b>${title}</b><div class="muted">${body}</div>${btn || ''}</div></li>`;
+    const mins = fmtMin(dayRec().sec), goal = 30;
+    h += `<div class="tbar"><div class="tbar-in" style="width:${Math.min(100, (mins / goal) * 100)}%"></div><span>${ZL(`今天学了 ${mins} / ${goal} 分钟`, `${mins} / ${goal} minutes today`)}${mins >= goal ? ' 🎉' : ''}</span></div>`;
+    h += `<p class="muted">${now.toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en', { month: 'long', day: 'numeric', weekday: 'long' })} · ${ZL('<b>从上往下做</b>，做完的会自动打勾。一共大约 30 分钟。', '<b>Work top to bottom</b>; finished items tick themselves. About 30 minutes in all.')}</p><ol class="today">`;
+    h += step(reviewDone, '🔁', ZL(`复习${due ? ` ${due} 张卡` : ''}（5–10 分钟）`, `Review${due ? ` ${due} cards` : ''} (5–10 min)`), reviewDone ? ZL('今天的复习做完了。', 'Done for today.') : ZL('先复习：快要忘的东西先补上。', 'Review first: catch what you’re about to forget.'), reviewDone ? '' : `<button class="pri" data-gosp="review">${ZL('开始复习', 'Start review')} →</button>`);
+    if (nx) {
+      const L0 = LESSONS[nx.lid], st0 = lessonState(nx.lid);
+      const what = st0 === 'done' ? ZL('练习都做对了，还差最后一步：在课尾<b>写下讲解、对照要点打勾</b>（✍）。', 'Exercises done. Last step: <b>write your explanation and tick the key points</b> at the end (✍).') : st0 === 'seen' ? ZL('上次看过了：把练习做完，再在课尾写下讲解。', 'Seen before: finish the exercises, then write your explanation at the end.') : ZL('读一遍、把棋盘上的着法走一遍、做练习，最后在课尾用自己的话<b>写下讲解、对照要点打勾</b>（✍）。写完就可以学下一课；爸爸有空时再讲给他听，拿到 ★。', 'Read it, step through the boards, do the exercises, then at the end <b>write your explanation and tick the key points</b> (✍). Then go on to the next lesson; explain it to Dad when he’s free to earn the ★.');
+      h += step(false, '📖', ZL(`新课：${esc(T(L0.title))}（约 12 分钟）`, `New lesson: ${esc(T(L0.title))} (~12 min)`), `${ZL(`学习路线第 ${nx.si + 1} 段 · ${esc(T(stages[nx.si].name))}`, `Path stage ${nx.si + 1} · ${esc(T(stages[nx.si].name))}`)}<br>${what}`, `<button class="pri" data-go="${nx.lid}">${ZL('打开这一课', 'Open lesson')} →</button>`);
+      if (pz && pz !== nx.lid) h += step(false, '🧩', ZL('做 10 道相关谜题（10 分钟）', '10 related puzzles (10 min)'), ZL(`${esc(T(LESSONS[pz].title))}。每题先说出和哪条棋理有关，再找着法。`, `${esc(T(LESSONS[pz].title))}. Name the principle first, then find the move.`), `<button data-go="${pz}">${ZL('去做题', 'Go')} →</button>`);
+    } else h += step(true, '📖', ZL('学习路线全部完成 🎉', 'Path complete 🎉'), ZL('每一课都讲给爸爸听过了。继续复习，并在资料库里挑想深入的内容。', 'Every lesson explained to Dad. Keep reviewing and pick deeper topics from the Library.'));
+    const pend = Object.entries(prog.fey).filter(([l, f]) => f && f.pending && !f.heard && LESSONS[l]);
+    if (pend.length) {
+      const items = pend.map(([l, f]) => `<div class="dadchk"><b>${esc(T(LESSONS[l].title))}</b><div class="muted">${ZL('爸爸问：', 'Dad asks: ')}${((LESSONS[l].fey || {}).ask || []).slice(0, 2).map((q) => esc(T(q))).join(' / ')}</div><div class="btns"><button class="pri" data-dadok="${l}">👍 ${ZL('讲清楚了 ★', 'Clear ★')}</button><button data-dadredo="${l}">🔁 ${ZL('再讲一遍', 'Again')}</button></div></div>`).join('');
+      h += step(false, '✋', ZL(`需要爸爸 5 分钟（爸爸不用懂棋）：讲 ${pend.length} 课给爸爸听`, `Needs Dad for 5 minutes (no chess needed): explain ${pend.length} lesson${pend.length > 1 ? 's' : ''}`), ZL('合上屏幕，用自己的话讲给爸爸听。爸爸只要听：能不能听懂？讲得出“为什么”吗？听懂了就点 ★。', 'Close the screen and explain in your own words. Dad just listens: is it understandable? Is the “why” there? If yes, tap ★.') + items);
+    }
+    h += step(thinkWeek >= 2, '⏱', ZL(`出声思考 3 个局面（每周 2–3 次，这周已练 ${thinkWeek} 次）`, `Think aloud on 3 positions (2–3× a week; ${thinkWeek} this week)`), ZL('最好有爸爸听着按按钮；一个人练也可以：自己边说边点。', 'Best with Dad tapping the buttons; alone works too: say it and tap yourself.'), `<button data-gosp="think">${ZL('开始', 'Start')} →</button>`);
+    h += `</ol><div class="btns"><button data-todaycopy="1">📋 ${ZL('学完了：复制今天的小结发给爸爸', 'Done: copy today’s summary for Dad')}</button><a class="btn" href="#log">📊 ${ZL('我的学习记录', 'My study log')}</a></div><div id="todayMsg" class="muted"></div><div class="today-more"><b>${ZL('有比赛的日子：', 'On game days:')}</b> ${ZL('赛前看', 'before:')} <a href="#pregame">📣 ${ZL('赛前口诀', 'pre-game rhymes')}</a> · ${ZL('赛后填', 'after:')} <a href="#postgame">✍ ${ZL('赛后复盘', 'post-game review')}</a>${prog.reviews.length ? ZL(`（已写 ${prog.reviews.length} 盘）`, ` (${prog.reviews.length} so far)`) : ''}</div>`;
+    // 学习路线
+    h += `<h2>${ZL('学习路线', 'Learning path')} <span class="muted">${ZL(`★ ${done} / ${all.length} 课`, `★ ${done} / ${all.length} lessons`)}</span></h2>`;
+    h += `<p class="muted">${who ? ZL(`这是按 ${name} 自己的对局数据排的顺序：最该补的放在最前面。一课写完讲解（✍）就可以往下走；讲给爸爸听懂了是 ★。`, `Ordered from ${name}’s own game data: the biggest weaknesses first. Writing the explanation (✍) moves you on; explaining it to Dad earns the ★.`) : (LEARNERS.length ? ZL('这个存档用的是通用顺序。在“存档”里点“换路线”，换成某个孩子自己的路线，就会按他的弱点排序。', 'This save uses the general order. In Saves, use “Change path” to switch to a child’s own path, ordered by his weaknesses.') : ZL('按棋理课的顺序：开局、中局、残局、思考方法。', 'In principles order: opening, middlegame, endgame, thinking.'))}</p><div class="path">`;
+    stages.forEach((s, si) => {
+      const n = s.lessons.filter((l) => lessonState(l) === 'mastered').length;
+      const open = nx ? si === nx.si : false;
+      h += `<details class="stage ${n === s.lessons.length ? 'done' : ''}" ${open ? 'open' : ''}><summary><span class="sn">${si + 1}</span>${esc(T(s.name))}<span class="sc">${n}/${s.lessons.length}</span></summary><ul>`;
+      for (const l of s.lessons) { const stt = lessonState(l); h += `<li class="${l === (nx && nx.lid) ? 'cur' : ''}"><span class="st s-${stt}">${stt === 'mastered' ? '★' : stt === 'self' ? '✍' : stt === 'done' ? '✓' : stt === 'seen' ? '○' : '·'}</span><a href="#${l}">${esc(T(LESSONS[l].title))}</a>${l === (nx && nx.lid) ? ` <b class="nowtag">${ZL('下一课', 'next')}</b>` : ''}</li>`; }
+      h += '</ul></details>';
+    });
+    h += '</div>';
+    h += `<details class="pgq"><summary>${ZL('📖 每一课怎么学（五步）', '📖 How to study each lesson (five steps)')}</summary><ol><li>${ZL('<b>学</b>：读一遍，把棋盘上的着法一步步走一遍。', '<b>Learn</b>: read it and step through every board.')}</li><li>${ZL('<b>讲</b>：合上屏幕，给爸爸讲目标、为什么、好处、坏处。讲清楚了点 ★。', '<b>Explain</b>: close the screen and tell Dad the goal, why, benefit and cost. Tap ★ when clear.')}</li><li>${ZL('<b>认</b>：做这一课的练习和相关谜题。', '<b>Recognise</b>: do the lesson’s exercises and its puzzles.')}</li><li>${ZL('<b>用</b>：下一盘慢棋，赛后复盘时找一找：哪一步用上了它？', '<b>Use</b>: play a slow game and, in the review, find where you used it.')}</li><li>${ZL('<b>记</b>：这一课的卡片会自动进“复习”，按遗忘曲线再考。', '<b>Remember</b>: its cards join Review automatically and come back on the forgetting curve.')}</li></ol><p class="muted">${ZL('爸爸不用懂棋：负责听他讲、问“为什么”、点按钮。', 'Dad doesn’t need to know chess: listen, ask “why”, tap the buttons.')}</p></details>`;
+    h += `<p class="muted">${ZL('其他所有内容（棋理、开局、残局、谜题……）都在', 'Everything else (principles, openings, endgames, puzzles…) is in the')} <a href="#library">📚 ${ZL('资料库', 'Library')}</a>${ZL('。', '.')}</p>`;
+    $('#lesson').innerHTML = h;
+  }
+  function todayClick(e) {
+    const ok = e.target.closest('[data-dadok]'); if (ok) { const f = prog.fey[ok.dataset.dadok]; f.heard = Date.now(); delete f.pending; delete f.redo; saveProg(); renderToday(); renderTabs(); return true; }
+    const rd = e.target.closest('[data-dadredo]'); if (rd) { const f = prog.fey[rd.dataset.dadredo]; delete f.pending; f.redo = Date.now(); saveProg(); renderToday(); return true; }
+
+    const g = e.target.closest('[data-gosp]'); if (g) { showSpecial(g.dataset.gosp); return true; }
+    if (e.target.closest('[data-todaycopy]')) { copyText(daySummary(window.SRS.dayNum(Date.now())), document.getElementById('todayMsg')); return true; }
+    return false;
+  }
+  // 存档页面
+  const PATH_NAME = (x) => { const L = LEARNERS.find(([id]) => id === x); return L ? ZL(`${L[1]} 的学习路线`, `${L[1]}’s path`) : ZL('通用学习路线', 'General path'); };
+  const sv = { form: false };
+  function renderSaves() {
+    let h = `<h1>💾 ${ZL('存档', 'Saves')}</h1><p>${ZL('像游戏存档一样：每个人一个存档，看过的课、★、复习卡、出声思考和赛后复盘记录都分开存。换存档就是换一个人的进度。', 'Like game saves: one per person. Lessons seen, ★, review cards, think-aloud and post-game records are kept separately. Switching saves switches whose progress you see.')}</p><div class="saves">`;
+    for (const p of profiles) {
+      const d = store.get('mastery-progress:' + p.id, {}) || {};
+      const stars = Object.values(d.fey || {}).filter((f) => f && f.heard).length, seen = Object.keys(d.visited || {}).length, cards = Object.keys(d.srs || {}).length;
+      const cur = p.id === profId;
+      h += `<div class="save ${cur ? 'cur' : ''}"><div><b>${esc(p.name)}</b>${cur ? ` <span class="nowtag">${ZL('正在用', 'in use')}</span>` : ''}<div class="muted">${PATH_NAME(p.learner)} · ${ZL(`看过 ${seen} 课 · ★ ${stars} · 复习卡 ${cards} 张`, `${seen} lessons seen · ★ ${stars} · ${cards} review cards`)}${p.last ? ' · ' + ZL('上次', 'last') + ' ' + new Date(p.last).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en') : ''}</div></div><div class="btns">${cur ? '' : `<button class="pri" data-svload="${p.id}">${ZL('继续这个存档', 'Continue')}</button>`}<button data-svren="${p.id}">${ZL('改名', 'Rename')}</button>${LEARNERS.length ? `<button data-svpath="${p.id}">${ZL('换路线', 'Change path')}</button>` : ''}${cur ? '' : `<button data-svdel="${p.id}" class="g0">${ZL('删除', 'Delete')}</button>`}</div></div>`;
+    }
+    h += '</div>';
+    if (sv.form) {
+      h += `<div class="pgform"><h3>${ZL('新存档', 'New save')}</h3><input id="svName" placeholder="${ZL('名字', 'Name')}">`;
+      if (LEARNERS.length) h += `<select id="svPath">${LEARNERS.map(([id, n]) => `<option value="${id}">${ZL(`${n} 的学习路线（按他的对局数据排序）`, `${n}’s path (ordered by his games)`)}</option>`).join('')}<option value="">${ZL('通用学习路线', 'General path')}</option></select>`;
+      h += `<div class="btns"><button class="pri" data-svcreate="1">${ZL('建立并开始', 'Create and start')}</button><button data-svcancel="1">${ZL('取消', 'Cancel')}</button></div></div>`;
+    } else h += `<div class="btns"><button class="pri big" data-svnew="1">+ ${ZL('新存档', 'New save')}</button></div>`;
+    h += `<p class="muted">${ZL('存档只存在这台设备的浏览器里。换手机或电脑，要在那台设备上重新建存档。', 'Saves live in this browser only. On another phone or computer, create the save there.')}</p>`;
+    $('#lesson').innerHTML = h;
+  }
+  const switchTo = (id) => { store.set('mastery-profile', id); history.pushState(null, '', location.pathname + location.search); location.reload(); };
+  function saveClick(e) {
+    const ld = e.target.closest('[data-svload]'); if (ld) { switchTo(ld.dataset.svload); return true; }
+    if (e.target.closest('[data-svnew]')) { sv.form = true; renderSaves(); const i = document.getElementById('svName'); if (i) i.focus(); return true; }
+    if (e.target.closest('[data-svcancel]')) { sv.form = false; renderSaves(); return true; }
+    if (e.target.closest('[data-svcreate]')) {
+      const name = (document.getElementById('svName').value || '').trim() || ZL(`存档 ${profiles.length + 1}`, `Save ${profiles.length + 1}`);
+      const pathEl = document.getElementById('svPath');
+      const p = { id: 'p' + Date.now(), name, learner: pathEl ? pathEl.value : '', created: Date.now(), last: Date.now() };
+      profiles.push(p); store.set('mastery-profiles', profiles); store.set('mastery-progress:' + p.id, {});
+      switchTo(p.id); return true;
+    }
+    const rn = e.target.closest('[data-svren]');
+    if (rn) { const p = profiles.find((x) => x.id === rn.dataset.svren); const n = prompt(ZL('新名字：', 'New name:'), p.name); if (n && n.trim()) { p.name = n.trim(); store.set('mastery-profiles', profiles); renderSaves(); } return true; }
+    const pa = e.target.closest('[data-svpath]');
+    if (pa) { const p = profiles.find((x) => x.id === pa.dataset.svpath); const opts = [...LEARNERS.map(([id]) => id), '']; p.learner = opts[(opts.indexOf(p.learner || '') + 1) % opts.length]; store.set('mastery-profiles', profiles); renderTabs(); renderSaves(); return true; }
+    const dl = e.target.closest('[data-svdel]');
+    if (dl) {
+      const p = profiles.find((x) => x.id === dl.dataset.svdel);
+      if (!confirm(ZL(`确定删除存档“${p.name}”吗？这个存档里的所有进度都会清掉，不能恢复。`, `Delete the save “${p.name}”? All its progress will be erased and cannot be recovered.`))) return true;
+      profiles.splice(profiles.indexOf(p), 1); store.set('mastery-profiles', profiles);
+      try { localStorage.removeItem('mastery-progress:' + p.id); } catch (err) { /* ignore */ }
+      renderSaves(); return true;
+    }
+    return false;
+  }
+  function libClick(e) {
+    const a = e.target.closest('[data-libsec]'); if (!a) return false;
+    e.preventDefault();
+    const id = a.dataset.libsec, S = SECTIONS.find((x) => x.id === id);
+    if (S.special) { showSpecial(id); return true; }
+    const first = S.chapters.flatMap((c) => c.topics.flatMap((tp) => tp.lessons)).find((l) => LESSONS[l]);
+    st.section = id; if (first) go(first);
+    return true;
+  }
+
+
+
+  /* ---------- 我的学习记录：自己学的时候，记下每天学了什么、学了多久 ---------- */
+  const fmtMin = (sec) => Math.round((sec || 0) / 60);
+  function daySummary(d) {
+    const r = prog.days[d] || {}, date = new Date((d + 1) * DAY - 1).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric', weekday: 'short' });
+    const L1 = [`${(profile() || {}).name || ''} ${date} ${ZL('学习小结', 'study summary')}`, `⏱ ${ZL('学了', 'Studied')} ${fmtMin(r.sec)} ${ZL('分钟', 'min')}`];
+    if (r.rv) L1.push(`🔁 ${ZL('复习', 'Review')} ${r.rv} ${ZL('张，答对', 'cards, right')} ${pct(r.rvok / r.rv)}`);
+    if ((r.ls || []).length) L1.push(`📖 ${ZL('看了', 'Opened')}：${r.ls.map((l) => T(LESSONS[l] ? (LESSONS[l].node || LESSONS[l].title) : l)).join(ZL('、', ', '))}`);
+    if (r.ex) L1.push(`✅ ${ZL('课里的练习做对', 'Lesson exercises solved')} ${r.ex}`);
+    if (r.pz) L1.push(`🧩 ${ZL('谜题', 'Puzzles')} ${r.pz} ${ZL('道，一次做对', 'solved, first try')} ${r.pzok}`);
+    if (r.th) L1.push(`⏱ ${ZL('出声思考', 'Think-aloud')} ${r.th} ${ZL('个局面', 'positions')}`);
+    if (r.pg) L1.push(`✍ ${ZL('赛后复盘', 'Post-game reviews')} ${r.pg}`);
+    const pend = Object.entries(prog.fey).filter(([, f]) => f && f.pending && !f.heard).length;
+    if (pend) L1.push(`📝 ${ZL(`有 ${pend} 课写好了讲解，等爸爸检查`, `${pend} written explanations waiting for Dad`)}`);
+    return L1.join('\n');
+  }
+  function renderDad() {
+    const d0 = window.SRS.dayNum(Date.now());
+    let h = `<h1>📊 ${ZL('我的学习记录', 'My study log')}</h1><p class="muted">${ZL(`存档：${esc((profile() || {}).name || '')}。这里记下你每天学了什么、学了多久（只算真正在用的时间）。每周看一次：哪天没学、哪类练习做得少。`, `Save: ${esc((profile() || {}).name || '')}. What you studied each day and for how long (active time only). Check it weekly: which days you skipped, which practice you did least.`)}</p>`;
+    // 最近 7 天
+    h += `<h2>📅 ${ZL('最近 7 天', 'Last 7 days')}</h2><div class="tblwrap"><table class="tbl dad7"><tr><th>${ZL('日期', 'Date')}</th><th>${ZL('分钟', 'Min')}</th><th>${ZL('复习（对）', 'Review (right)')}</th><th>${ZL('看的课', 'Lessons')}</th><th>${ZL('练习', 'Exercises')}</th><th>${ZL('谜题（对）', 'Puzzles (right)')}</th><th>${ZL('出声思考', 'Think')}</th><th>${ZL('复盘', 'Reviews')}</th></tr>`;
+    let tot = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = d0 - i, r = prog.days[d] || {}, m = fmtMin(r.sec); tot += m;
+      const date = new Date((d + 1) * DAY - 1).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric', weekday: 'short' });
+      h += `<tr class="${m >= 25 ? 'good' : m ? '' : 'none'}"><td>${i === 0 ? ZL('今天', 'Today') : date}</td><td><b>${m}</b></td><td>${r.rv ? `${r.rv}（${pct(r.rvok / r.rv)}）` : '–'}</td><td>${(r.ls || []).map((l) => `<a href="#${l}">${esc(T(LESSONS[l] ? (LESSONS[l].node || LESSONS[l].title) : l))}</a>`).join('、') || '–'}</td><td>${r.ex || '–'}</td><td>${r.pz ? `${r.pz}（${r.pzok}）` : '–'}</td><td>${r.th || '–'}</td><td>${r.pg || '–'}</td></tr>`;
+    }
+    h += `</table></div><p class="muted">${ZL(`7 天一共 ${tot} 分钟（目标：每天 30 分钟，一周 210 分钟）。`, `${tot} minutes in 7 days (goal: 30 a day, 210 a week).`)}</p>`;
+    // 学习路线进度
+    const stages = pathStages(), nx = nextLesson();
+    h += `<h2>🧭 ${ZL('学习路线进度', 'Path progress')}</h2><div class="mrows">`;
+    stages.forEach((s2) => { const n = s2.lessons.filter((l) => lessonState(l) === 'mastered').length, p2 = s2.lessons.filter((l) => prog.fey[l] && prog.fey[l].pending && !prog.fey[l].heard).length; h += `<div class="mrow"><span class="mn">${esc(T(s2.name))}</span><span class="mbar"><i class="l3" style="flex:${n}"></i><i class="l1" style="flex:${p2}"></i><i class="l0" style="flex:${s2.lessons.length - n - p2}"></i></span><span class="mc">★ ${n}/${s2.lessons.length}</span></div>`; });
+    h += `</div><div class="legend"><span><i class="sw l3"></i>${ZL('讲清楚了（★）', 'Explained (★)')}</span><span><i class="sw l1"></i>${ZL('自己讲完了，还没讲给爸爸听', 'Self-explained, not yet told Dad')}</span><span><i class="sw l0"></i>${ZL('还没学完', 'Not yet')}</span></div>`;
+    if (nx) h += `<p>${ZL('下一课：', 'Next lesson: ')}<a href="#${nx.lid}">${esc(T(LESSONS[nx.lid].title))}</a></p>`;
+    // 其他指标
+    const studied = cards().filter((c) => prog.srs[c.key] && prog.srs[c.key].last);
+    const avgR = studied.length ? studied.reduce((a, c) => a + SRS.R(prog.srs[c.key], Date.now()), 0) / studied.length : 0;
+    const recent = prog.think.slice(-10);
+    h += `<h2>📈 ${ZL('掌握情况', 'Mastery')}</h2><ul><li>${ZL(`复习卡：正在记 ${studied.length} 张，现在平均记得 ${studied.length ? pct(avgR) : '–'}。`, `Review: ${studied.length} cards in memory, average recall ${studied.length ? pct(avgR) : '–'}.`)} <a href="#review">${ZL('看记忆曲线', 'Memory curve')} →</a></li>`;
+    if (recent.length) h += `<li>${ZL(`出声思考（最近 ${recent.length} 次）：安全检查 ${pct(recent.filter((r) => r.steps.includes('safe')).length / recent.length)}，自己说出棋理 ${pct(recent.filter((r) => r.prin).length / recent.length)}，按时完成 ${pct(recent.filter((r) => r.used <= r.budget * 1000).length / recent.length)}。`, `Think-aloud (last ${recent.length}): blunder check ${pct(recent.filter((r) => r.steps.includes('safe')).length / recent.length)}, named a principle ${pct(recent.filter((r) => r.prin).length / recent.length)}, on time ${pct(recent.filter((r) => r.used <= r.budget * 1000).length / recent.length)}.`)}</li>`;
+    if (prog.reviews.length) h += `<li>${ZL(`赛后复盘：${prog.reviews.length} 盘。`, `Post-game reviews: ${prog.reviews.length}.`)} <a href="#postgame">${ZL('看最常见的错误', 'Most common errors')} →</a></li>`;
+    h += '</ul>';
+    h += `<div class="btns"><button data-dadcopy="1">📋 ${ZL('复制今天的小结（可以发给爸爸）', 'Copy today’s summary (to send Dad)')}</button></div><div id="dadMsg" class="muted"></div>`;
+    $('#lesson').innerHTML = h;
+  }
+  function copyText(txt, el) {
+    const done = () => { if (el) el.textContent = ZL('已复制，可以粘贴到微信里。', 'Copied: paste it into a message.'); };
+    const show = () => { if (el) el.innerHTML = `<textarea rows="8" style="width:100%">${esc(txt)}</textarea>`; };
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, show); else show();
+  }
+  function dadClick(e) {
+    const ok = e.target.closest('[data-dadok]'); if (ok) { const f = prog.fey[ok.dataset.dadok]; f.heard = Date.now(); delete f.pending; delete f.redo; saveProg(); renderDad(); renderTabs(); return true; }
+    const rd = e.target.closest('[data-dadredo]'); if (rd) { const f = prog.fey[rd.dataset.dadredo]; const note = prompt(ZL('想告诉他哪里没讲清楚？（可以不写）', 'What wasn’t clear? (optional)'), ''); delete f.pending; f.redo = Date.now(); if (note) f.redoNote = note; saveProg(); renderDad(); return true; }
+    if (e.target.closest('[data-dadcopy]')) { copyText(daySummary(window.SRS.dayNum(Date.now())), document.getElementById('dadMsg')); return true; }
+    return false;
+  }
 
   /* ---------- 交叉链接：提到别的概念时自动链接过去 ---------- */
   const XR = (() => {
@@ -1265,7 +1514,11 @@
     h += `<div class="fstep"><b>${t('fey2')}</b>${F.check.map((c, k) => `<label class="chk"><input type="checkbox" data-fchk="${k}" ${checks[k] ? 'checked' : ''}> ${T(c)}</label>`).join('')}</div>`;
     h += `<div class="fstep"><b>${t('fey3')}</b><ul>${(F.listener || []).map((q) => `<li>${T(q)}</li>`).join('')}</ul>`;
     if (f.heard) h += `<div class="fb good">${t('feyDone', new Date(f.heard).toLocaleDateString())}</div><div class="btns"><button data-fey="undo">${lang === 'zh' ? '↺ 撤销（★ 改回没讲过）' : '↺ Undo (remove the ★)'}</button></div>`;
-    else h += `<div class="btns"><button class="pri" data-fey="ok">${t('feyOk')}</button><button data-fey="no">${t('feyNo')}</button></div><div id="feyMsg"></div>`;
+    else {
+      if (f.pending) h += `<div class="fb info">${ZL(`✍ 自己讲完了（${new Date(f.pending).toLocaleDateString()}）。可以学下一课了。爸爸有空的时候，讲给他听，拿到 ★（“今天”页面会提醒）。`, `✍ Self-explained (${new Date(f.pending).toLocaleDateString()}). Go on to the next lesson. When Dad is free, explain it to him for the ★ (Today will remind you).`)}</div>`;
+      if (f.redo) h += `<div class="fb bad">${ZL('🔁 爸爸说：再讲清楚一点。', '🔁 Dad says: explain it more clearly.')}${f.redoNote ? ' ' + esc(f.redoNote) : ''}</div>`;
+      h += `<div class="btns"><button class="pri" data-fey="ok">${t('feyOk')}</button><button data-fey="no">${t('feyNo')}</button><button data-fey="pend">✍ ${ZL('自己讲完了：写好了、要点都打勾了', 'Self-explained: written and all points ticked')}</button></div><div id="feyMsg"></div>`;
+    }
     h += '</div>';
     const n = (LESSONS[lid].cards || []).length;
     if (n) h += `<p class="muted">🔁 ${t('cardsAdded', n)}</p>`;
@@ -1278,6 +1531,10 @@
     if (e.target.closest('[data-review]')) return showSpecial('review');
     if (st.section === 'review' && !st.lesson && rvClick(e)) return;
     if (st.section === 'think' && !st.lesson && thClick(e)) return;
+    if (st.section === 'today' && !st.lesson && todayClick(e)) return;
+    if (st.section === 'library' && !st.lesson && libClick(e)) return;
+    if (st.section === 'saves' && !st.lesson && saveClick(e)) return;
+    if (st.section === 'log' && !st.lesson && dadClick(e)) return;
     if (st.section === 'postgame' && !st.lesson && pgClick(e)) return;
     const wy = e.target.closest('[data-why]');
     if (wy) {
@@ -1318,9 +1575,15 @@
       const F = LESSONS[st.lesson].fey, f = prog.fey[st.lesson] = prog.fey[st.lesson] || {};
       if (fy.dataset.fey === 'undo') { delete f.heard; saveProg(); renderLesson(); renderNav(); activate(st.active, false); document.getElementById('fey').scrollIntoView({ block: 'center' }); return; }
       if (fy.dataset.fey === 'no') { $('#feyMsg').innerHTML = `<div class="fb info">${t('feyNoTip')}</div>`; return; }
+      if (fy.dataset.fey === 'pend') {
+        if ((f.text || '').trim().length < 15) { $('#feyMsg').innerHTML = `<div class="fb bad">${ZL('先在第 1 步的框里用自己的话写下来（至少两三句）。', 'First write it in your own words in the step-1 box (at least two or three sentences).')}</div>`; return; }
+        if (!F.check.every((_, k) => (f.checks || [])[k])) { $('#feyMsg').innerHTML = `<div class="fb bad">${ZL('再对照第 2 步的要点：每一条都讲到了，才打勾。都打勾以后再点。', 'Check against step 2: tick each point only if you covered it, then tap again.')}</div>`; return; }
+        f.pending = Date.now(); delete f.redo; saveProg();
+        renderLesson(); renderNav(); activate(st.active, false); document.getElementById('fey').scrollIntoView({ block: 'center' }); return;
+      }
       const all = F.check.every((_, k) => (f.checks || [])[k]);
       if (!all) { $('#feyMsg').innerHTML = `<div class="fb bad">${t('feyNeed')}</div>`; return; }
-      f.heard = Date.now(); saveProg();
+      f.heard = Date.now(); delete f.pending; delete f.redo; saveProg();
       renderLesson(); renderNav(); activate(st.active, false);
       document.getElementById('fey').scrollIntoView({ block: 'center' });
       return;
@@ -1331,7 +1594,7 @@
       box.querySelectorAll('[data-opt]').forEach((x) => x.classList.remove('wrong'));
       if (k === b.answer) {
         o.classList.add('right'); box.querySelector('.ex').innerHTML = '✅ ' + T(b.explain);
-        prog.solved[`${st.lesson}#${i}`] = true; saveProg(); renderNav();
+        prog.solved[`${st.lesson}#${i}`] = true; logDay('ex'); saveProg(); renderNav();
       } else { o.classList.add('wrong'); box.querySelector('.ex').innerHTML = t('tryAgain'); }
     }
   });
@@ -1582,7 +1845,7 @@
     P.s = after; P.last = m; P.lock = true;
     if (ok) {
       P.fb = ['good', `✅ ${san}　${T(b.ok)}`];
-      prog.solved[`${st.lesson}#${P.i}`] = true; saveProg(); renderNav(); markCardDone(P.i);
+      prog.solved[`${st.lesson}#${P.i}`] = true; logDay('ex'); saveProg(); renderNav(); markCardDone(P.i);
     } else {
       const extra = b.answers === 'kpk' ? (strongSide(before) === before.turn ? t('wrongKpkW') : t('wrongKpkD')) : '';
       P.fb = ['bad', `${t('wrong', san)} ${extra}`];
@@ -1639,7 +1902,7 @@
     else if (status) { good = P.b.goal === 'draw'; key = 'draw'; }
     if (!key) return false;
     P.over = true; P.fb = [good ? 'good' : 'bad', (good ? '🎉 ' : '') + O[key][lang]];
-    if (good) { prog.solved[`${st.lesson}#${P.i}`] = true; saveProg(); renderNav(); markCardDone(P.i); }
+    if (good) { prog.solved[`${st.lesson}#${P.i}`] = true; logDay('ex'); saveProg(); renderNav(); markCardDone(P.i); }
     return true;
   }
   function undo(P) {
@@ -1826,7 +2089,7 @@
     if (!tr.retry) {
       tr.n++;
       if (clean) { tr.right++; tr.streak++; tr.times.push(Date.now() - tr.t0); } else tr.streak = 0;
-      prog.pz[tr.pz[0]] = clean ? 1 : 0;
+      prog.pz[tr.pz[0]] = clean ? 1 : 0; logDay('pz'); if (clean) logDay('pzok');
       prog.pzRating = Math.max(1000, Math.min(2400, prog.pzRating + (clean ? 25 : -25)));
       saveProg();
     }
