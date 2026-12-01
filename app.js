@@ -1699,12 +1699,12 @@
       const tot = node.n[0] + node.n[1] + node.n[2];
       const mine = me && me[k];
       h += `<p class="muted">${ZL(`大师对局 ${tot.toLocaleString()} 盘`, `${tot.toLocaleString()} master games`)} ${wdbBar(...node.n)}</p>`;
-      h += `<table class="tbl mtbl"><tr><th>${ZL('着法', 'Move')}</th><th>${ZL('盘数', 'Games')}</th><th>${ZL('白胜 / 和 / 黑胜', 'W / D / B')}</th><th>${ZL('平均等级分', 'Avg rating')}</th>${me ? `<th>${ZL('你走过', 'You played')}</th>` : ''}</tr>`;
+      h += `<div class="tblwrap"><table class="tbl mtbl"><tr><th>${ZL('着法', 'Move')}</th><th>${ZL('盘数', 'Games')}</th><th>${ZL('白胜 / 和 / 黑胜', 'W / D / B')}</th><th>${ZL('平均等级分', 'Avg rating')}</th>${me ? `<th>${ZL('你走过', 'You played')}</th>` : ''}</tr>`;
       for (const m of node.m) {
         const g = m[2] + m[3] + m[4], my = mine && mine[m[0]];
         h += `<tr data-mmove="${m[1]}" class="click"><td><b>${esc(m[0])}</b></td><td>${g.toLocaleString()} <span class="muted">${pct(g / tot)}</span></td><td>${wdbBar(m[2], m[3], m[4])}</td><td>${m[5] || ''}</td>${me ? `<td>${my ? ZL(`${my[0]} 次，得分 ${pct(my[1] / my[0])}`, `${my[0]}×, ${pct(my[1] / my[0])}`) : ''}</td>` : ''}</tr>`;
       }
-      h += '</table>';
+      h += '</table></div>';
       if (mine) {
         const others = Object.entries(mine).filter(([san]) => !node.m.some((m) => m[0] === san));
         if (others.length) h += `<div class="fb bad">⚠️ ${ZL('你在这里还走过大师们很少走的：', 'Here you also played moves masters rarely choose: ')}${others.map(([san, v]) => `<b>${esc(san)}</b>（${v[0]} ${ZL('次，得分', '×, score')} ${pct(v[1] / v[0])}）`).join('、')}</div>`;
@@ -1732,7 +1732,7 @@
     // 范例对局
     const games = MS.games.filter((g) => g.root === mt.root);
     h += `<h2>${ZL('范例对局', 'Model games')}</h2><p class="muted">${ZL('都是大师用这个开局赢下来的真实对局。先“看对局”，再“猜着法”：自己当赢的那一方，每一步先猜再看大师怎么走。', 'Real master wins with this opening. First watch, then play “guess the move”: take the winning side and guess each move before seeing the master’s.')}${PLANCARD[mt.root] && LESSONS[PLANCARD[mt.root]] ? ` <a href="#${PLANCARD[mt.root]}">${ZL('先看计划卡', 'Plan card first')} →</a>` : ''}</p>`;
-    h += `<div class="mgames">${games.map((g) => { const best = (prog.guess || {})[g.id]; return `<div class="mgame"><div><b>${esc(g.w.name)}</b> (${g.w.rating}) – <b>${esc(g.b.name)}</b> (${g.b.rating}) · ${g.year} · ${esc(g.result)}<div class="muted">${esc(T(LABELNAME[g.label] || { zh: g.label, en: g.label }))} · ${Math.ceil(g.moves.length / 2)} ${ZL('回合', 'moves')}${best ? ' · ' + ZL(`猜着法最好成绩 ${best}%`, `best guess score ${best}%`) : ''}</div></div><div class="btns"><button data-mgame="${g.id}">${ZL('看对局', 'Watch')}</button><button class="pri" data-mguess="${g.id}">${ZL('猜着法', 'Guess the move')}</button></div></div>`; }).join('')}</div>`;
+    h += `<div class="mgames">${games.map((g) => { const best = (prog.guess || {})[g.id]; return `<div class="mgame"><div><b>${esc(g.w.name)}</b> (${g.w.rating}) – <b>${esc(g.b.name)}</b> (${g.b.rating}) · ${g.year} · ${esc(g.result)}<div class="muted">${esc(g.event || '')} · ${esc(T(LABELNAME[g.label] || { zh: g.label, en: g.label }))} · ${Math.ceil(g.moves.length / 2)} ${ZL('回合', 'moves')}${best ? ' · ' + ZL(`猜着法最好成绩 ${best}%`, `best guess score ${best}%`) : ''}</div></div><div class="btns"><button data-mgame="${g.id}">${ZL('看对局', 'Watch')}</button><button class="pri" data-mguess="${g.id}">${ZL('猜着法', 'Guess the move')}</button></div></div>`; }).join('')}</div>`;
     $('#lesson').innerHTML = h;
     if (st.fromToday) todayBar();
   }
