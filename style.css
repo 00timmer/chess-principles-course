@@ -605,3 +605,4 @@ body.focus .layout { grid-template-columns: minmax(0, 1fr) auto; }
 .goals { display: grid; gap: 6px; margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .pgrow button.on { background: var(--accent-soft); border-color: var(--accent); }
 .pgrow button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 4px 10px; }
+.pclink { display: inline-block; border: 1px solid var(--accent); border-radius: 99px; padding: 0 8px; margin: 2px 2px; font-size: 13px; text-decoration: none; color: var(--accent); background: var(--paper); }

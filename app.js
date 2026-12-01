@@ -236,6 +236,7 @@
     const keep = !!(st.focus || st.fromToday);
     if (!h || h === 'today') return showSpecial('today');
     for (const sp of ['library', 'saves', 'log', 'board', 'masters', 'map', 'review', 'pregame', 'think', 'postgame']) if (h === sp) return showSpecial(sp, keep);
+    if (LESSONS[h] && !st.lesson && st.section === 'pregame') { st.focus = { lid: h, kind: 'lesson', back: 'pregame', keepToday: keep }; return go(h, false); }
     if (LESSONS[h]) { if (keep && (!st.focus || st.focus.lid !== h)) st.focus = { lid: h, kind: 'lesson' }; return go(h, false); }
     const m = h.match(/^(.+)@(\d+)$/); if (m && LESSONS[m[1]]) { if (keep) st.focus = { lid: m[1], kind: 'lesson' }; return goPk(m[1], +m[2], false); }
     return showSpecial('today');
@@ -263,7 +264,7 @@
     if (!LESSONS[lid]) return showSpecial('today');
     document.body.classList.remove('wide', 'nav-open');
     // 专心做题模式：从“今天”进来做 10 道题，只显示这一组，隐藏旁边的目录
-    if (st.focus && st.focus.lid !== lid) st.focus = { lid, kind: 'lesson' };
+    if (st.focus && st.focus.lid !== lid) st.focus = { lid, kind: 'lesson', back: st.focus.back, keepToday: st.focus.keepToday };
     if (!st.focus && st.fromToday) st.focus = { lid, kind: 'lesson' };
     st.fromToday = false;
     document.body.classList.toggle('focus', !!st.focus);
@@ -282,21 +283,22 @@
   // 顶栏的高度（手机上会换行，高度不一样），让“回到今天”那一条贴在顶栏下面
   const setTopH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--topH', t.offsetHeight + 'px'); };
   window.addEventListener('resize', setTopH); setTimeout(setTopH, 0);
-  function todayBar(text) {
+  function todayBar(text, back) {
     let bar = document.getElementById('focusBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
     const T0 = { review: ZL('🔁 今天的复习', '🔁 Today’s review'), think: ZL('⏱ 出声思考', '⏱ Think-aloud'), pregame: ZL('📣 赛前口诀', '📣 Pre-game'), postgame: ZL('✍ 赛后复盘', '✍ Post-game review') };
-    bar.innerHTML = `<span>${text || T0[st.section] || ''}</span><button data-gosp="today">← ${ZL('回到今天', 'Back to Today')}</button>`;
+    const bk = back || 'today';
+    bar.innerHTML = `<span>${text || T0[st.section] || ''}</span><button data-gosp="${bk}" ${bk !== 'today' ? 'data-keep="1"' : ''}>← ${bk === 'pregame' ? ZL('回到赛前准备', 'Back to pre-game') : ZL('回到今天', 'Back to Today')}</button>`;
   }
   function focusBar() {
-    if (st.focus.kind === 'lesson') { const nx = nextLesson(); todayBar(nx && nx.lid === st.lesson ? ZL(`📖 今天的新课 · 学完以后在最下面写下讲解（✍）`, `📖 Today’s lesson · when done, write your explanation at the bottom (✍)`) : `📖 ${esc(T(LESSONS[st.lesson].node || LESSONS[st.lesson].title))}`); return; }
+    if (st.focus.kind === 'lesson') { const nx = nextLesson(); if (st.focus.back) { todayBar(`📖 ${esc(T(LESSONS[st.lesson].node || LESSONS[st.lesson].title))}`, st.focus.back); return; } todayBar(nx && nx.lid === st.lesson ? ZL(`📖 今天的新课 · 学完以后在最下面写下讲解（✍）`, `📖 Today’s lesson · when done, write your explanation at the bottom (✍)`) : `📖 ${esc(T(LESSONS[st.lesson].node || LESSONS[st.lesson].title))}`); return; }
     const done = (dayRec().pz || 0) - st.focus.start, goal = st.focus.goal || 10;
     let bar = document.getElementById('focusBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
     // 只留谜题：把这一课的其他内容藏起来
     LESSONS[st.lesson].blocks.forEach((b, i) => { const el = document.getElementById('b' + i); if (el) el.style.display = b.t === 'trainer' ? '' : 'none'; });
     for (const sel of ['#fey', '.lesson .crumb', '.lesson .one', '.lesson .video', '.lesson h3', '.lesson .pager', '.lesson .reset-row']) document.querySelectorAll(sel).forEach((el) => { el.style.display = 'none'; });
-    bar.innerHTML = `<span>🧩 ${st.focus.label ? `${st.focus.label}：<b>${Math.min(done, goal)} / ${goal}</b>` : ZL(`今天的谜题：<b>${Math.min(done, goal)} / ${goal}</b>`, `Today’s puzzles: <b>${Math.min(done, goal)} / ${goal}</b>`)}${done >= goal ? ' 🎉 ' + ZL('完成了！', 'Done!') : ' · ' + ZL('在右边（手机在下面）的棋盘上做题', 'solve on the board at the right (below on phones)')}</span><button data-gosp="${st.focus.back || 'today'}" class="${done >= goal ? 'pri' : ''}">← ${st.focus.back === 'pregame' ? ZL('回到赛前准备', 'Back to pre-game') : ZL('回到今天', 'Back to Today')}</button>`;
+    bar.innerHTML = `<span>🧩 ${st.focus.label ? `${st.focus.label}：<b>${Math.min(done, goal)} / ${goal}</b>` : ZL(`今天的谜题：<b>${Math.min(done, goal)} / ${goal}</b>`, `Today’s puzzles: <b>${Math.min(done, goal)} / ${goal}</b>`)}${done >= goal ? ' 🎉 ' + ZL('完成了！', 'Done!') : ' · ' + ZL('在右边（手机在下面）的棋盘上做题', 'solve on the board at the right (below on phones)')}</span><button data-gosp="${st.focus.back || 'today'}" ${st.focus.back ? 'data-keep="1"' : ''} class="${done >= goal ? 'pri' : ''}">← ${st.focus.back === 'pregame' ? ZL('回到赛前准备', 'Back to pre-game') : ZL('回到今天', 'Back to Today')}</button>`;
   }
 
   // 跳到一课里的某一条原则（棋理大全）
@@ -456,11 +458,11 @@
   // 比赛前做什么：前一天 / 赛前 1 小时 / 两盘之间；这盘的目标从最近的复盘教训里选
   const PZ = (zh, en) => ({ zh, en });
   const PREP = {
-    before: [PZ('只看要用的开局的<b>计划卡</b>（开局之后干什么），不学新开局、新课', 'Read only the <b>plan cards</b> for the openings you’ll play; no new openings or lessons'), PZ('知道对手的话：看看他常走的开局，再看一遍对应的计划卡', 'If you know the opponent: check his usual openings, reread the matching plan card'), PZ('准备好：记谱纸、笔、水、零食', 'Pack: scoresheet, pen, water, snacks'), PZ('早点睡', 'Sleep early')],
+    before: [PZ('只看要用的开局的<b>计划卡</b>（开局之后干什么），不学新开局、新课：{PC}', 'Read only the <b>plan cards</b> for the openings you’ll play; no new openings or lessons: {PC}'), PZ('知道对手的话：看看他常走的开局，再看一遍对应的计划卡', 'If you know the opponent: check his usual openings, reread the matching plan card'), PZ('准备好：记谱纸、笔、水、零食', 'Pack: scoresheet, pen, water, snacks'), PZ('早点睡', 'Sleep early')],
     hour: [
       PZ('<b>开赛前 60 分钟</b>（例如 10 点比赛，9:00）：做 8 道简单热身题（5–8 分钟，下面的按钮）', '<b>60 min before</b> (e.g. 9:00 for a 10:00 game): 8 easy warm-up puzzles (5–8 min, button below)'),
       PZ('<b>50 分钟前</b>（9:10）：念三张口诀（3 分钟）：<a href="#pregame" data-pgjump="0">① 每步三问</a> → <a href="#pregame" data-pgjump="1">🧭 思考流程</a> → <a href="#pregame" data-pgjump="4">⏱ 时间口诀</a>', '<b>50 min before</b> (9:10): read three rhymes (3 min): <a href="#pregame" data-pgjump="0">the three questions</a> → <a href="#pregame" data-pgjump="1">the thinking routine</a> → <a href="#pregame" data-pgjump="4">the clock rhyme</a>'),
-      PZ('<b>45 分钟前</b>（9:15）：看这盘要走的开局：执白看 <a href="#pregame" data-pgjump="10">♗ 卡塔兰</a>，执黑看 <a href="#pregame" data-pgjump="11">♞ 卡罗-康</a>；再看一眼它的<b>计划卡</b>（开局之后干什么）', '<b>45 min before</b> (9:15): your opening: White <a href="#pregame" data-pgjump="10">Catalan</a>, Black <a href="#pregame" data-pgjump="11">Caro-Kann</a>; then its <b>plan card</b> (what to do after the opening)'),
+      PZ('<b>45 分钟前</b>（9:15）：看这盘要走的开局：执白看 <a href="#pregame" data-pgjump="10">♗ 卡塔兰</a>，执黑看 <a href="#pregame" data-pgjump="11">♞ 卡罗-康</a>；再看一眼它的<b>计划卡</b>（开局之后干什么）：{PC}', '<b>45 min before</b> (9:15): your opening: White <a href="#pregame" data-pgjump="10">Catalan</a>, Black <a href="#pregame" data-pgjump="11">Caro-Kann</a>; then its <b>plan card</b> (what to do after the opening): {PC}'),
       PZ('<b>40 分钟前</b>（9:20）：选好这盘的 1–2 个目标（下面），写在记谱纸的角上', '<b>40 min before</b> (9:20): pick 1–2 goals (below) and write them on the corner of the scoresheet'),
       PZ('<b>30 分钟前</b>（9:30）：<b>停止看棋</b>。上厕所、喝水、吃点东西；提前 10 分钟到座位，深呼吸三次', '<b>30 min before</b> (9:30): <b>stop studying</b>. Toilet, water, a snack; be seated 10 minutes early; three deep breaths'),
     ],
@@ -471,7 +473,9 @@
     const d = window.SRS.dayNum(Date.now()); prog.prep = prog.prep || {}; const pd = prog.prep[d] || {};
     const sel = (prog.gameGoals && prog.gameGoals.d === d) ? prog.gameGoals.items : [];
     const fromReviews = [...new Set(prog.reviews.slice().reverse().map((r) => (r.lesson || '').trim()).filter(Boolean))].slice(0, 4);
-    const list = (k, items) => items.map((it, i) => `<label class="chk"><input type="checkbox" data-prep="${k}${i}" ${pd[k + i] ? 'checked' : ''}> ${T(it)}</label>`).join('');
+    // 计划卡的链接（打开那一课，看完可以回来）
+    const PC = [['pc-catalan', ZL('♗ 卡塔兰（白）', '♗ Catalan (W)')], ['pc-carokann', ZL('♞ 卡罗-康（黑）', '♞ Caro-Kann (B)')], ['pc-kan', ZL('坎氏（黑）', 'Kan (B)')], ['pc-french', ZL('法兰西（黑）', 'French (B)')]].filter(([l]) => LESSONS[l]).map(([l, n]) => `<a href="#${l}" class="pclink">${n}</a>`).join(' ');
+    const list = (k, items) => items.map((it, i) => `<label class="chk"><input type="checkbox" data-prep="${k}${i}" ${pd[k + i] ? 'checked' : ''}> ${T(it).replace('{PC}', PC)}</label>`).join('');
     let h = `<h2>${ZL('🏁 比赛前做什么', '🏁 Before the game')}</h2><p class="muted">${ZL('比赛前不学新东西，只做两件事：<b>热身</b>和<b>定目标</b>。', 'No new material before a game; just two things: <b>warm up</b> and <b>set goals</b>.')}</p>`;
     h += `<div class="prep"><details ${pd.open === 'before' ? 'open' : ''}><summary>${ZL('📅 比赛前一天（15–20 分钟）', '📅 The day before (15–20 min)')}</summary>${list('b', PREP.before)}</details>`;
     h += `<details open><summary>${ZL('⏰ 赛前 1 小时（10 分钟）', '⏰ One hour before (10 min)')}</summary>${list('h', PREP.hour)}<div class="btns"><button class="pri" data-warmup="1">🧩 ${ZL('开始 8 道热身题', 'Start 8 warm-up puzzles')}</button></div>`;
@@ -2023,7 +2027,7 @@
   $('#lesson').addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     // “回到今天”这类按钮：课里、复习、出声思考等所有页面都要能用（“今天”页面自己的按钮由 todayClick 处理）
-    const gsp = e.target.closest('[data-gosp]'); if (gsp && (st.lesson || st.section !== 'today')) { st.focus = null; document.body.classList.remove('focus'); return showSpecial(gsp.dataset.gosp); }
+    const gsp = e.target.closest('[data-gosp]'); if (gsp && (st.lesson || st.section !== 'today')) { const kt = gsp.dataset.keep && st.focus && st.focus.keepToday; st.focus = null; document.body.classList.remove('focus'); return showSpecial(gsp.dataset.gosp, !!kt); }
     const mo = e.target.closest('[data-mopen]'); if (mo) { e.preventDefault(); mt.root = mo.dataset.mopen; mt.path = []; mt.game = null; return showSpecial('masters'); }
     const sg = e.target.closest('[data-sec-go]'); if (sg) return showSpecial(sg.dataset.secGo);
     if (e.target.closest('[data-review]')) return showSpecial('review');
@@ -2053,7 +2057,7 @@
     const pp = e.target.closest('[data-prep]'); if (pp) { const d = window.SRS.dayNum(Date.now()); prog.prep = prog.prep || {}; (prog.prep[d] = prog.prep[d] || {})[pp.dataset.prep] = pp.checked; saveProg(); return; }
     const gl2 = e.target.closest('[data-goal]');
     if (gl2) { const d = window.SRS.dayNum(Date.now()), g = gl2.dataset.goal; if (!prog.gameGoals || prog.gameGoals.d !== d) prog.gameGoals = { d, items: [] }; const it = prog.gameGoals.items; const k = it.indexOf(g); if (k >= 0) it.splice(k, 1); else { it.push(g); if (it.length > 2) it.shift(); } saveProg(); const y = window.scrollY; renderPregame(); window.scrollTo(0, y); return; }
-    if (e.target.closest('[data-warmup]')) { st.focus = { lid: 'pz-warmup', kind: 'pz', start: dayRec().pz || 0, goal: 8, label: ZL('热身题', 'Warm-up'), back: 'pregame' }; return go('pz-warmup'); }
+    if (e.target.closest('[data-warmup]')) { st.focus = { lid: 'pz-warmup', kind: 'pz', start: dayRec().pz || 0, goal: 8, label: ZL('热身题', 'Warm-up'), back: 'pregame', keepToday: st.fromToday }; return go('pz-warmup'); }
     const pj = e.target.closest('[data-pgjump]');
     if (pj) { e.preventDefault(); const card = document.querySelector(`[data-pgcard="${pj.dataset.pgjump}"]`); if (card) { card.scrollIntoView({ block: 'start' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 2600); } return; }
     const pc = e.target.closest('[data-pgcard]');
