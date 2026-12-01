@@ -643,3 +643,8 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 .nav, .bp-title, .bp-body { zoom: var(--zoom, 1); }
 .lesson .bp-title, .lesson .bp-body { zoom: 1; }
 .lang:disabled { opacity: .35; cursor: default; } #zoomOut, #zoomBtn { padding: 4px 8px; }
+#zoomOut, #zoomBtn { white-space: nowrap; }
+
+/* 顶栏：左右两栏至少放得下自己的内容，标签在中间，不会互相压住；窄一点的屏幕“公开版”只显示图标 */
+@media (min-width: 600px) { .top { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); column-gap: 12px; } }
+@media (max-width: 1180px) { .publink span { display: none; } }

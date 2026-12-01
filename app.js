@@ -337,17 +337,18 @@
     else showSpecial(st.section);
   });
   // 字号：在 claude.ai 里双指缩放只能放大外面的页面，这里直接把字放大并重新排版，往下滑就能看到全部
-  // 字号：A+ 一步一步放大，A− 一步一步缩回去（最小就是 100%：iPad 上比 100% 更小时内容显示不出来）
-  const ZOOMS = [1, 1.15, 1.3, 1.5];
+  // 字号：A+ 一步一步放大，A− 一步一步缩小（最小 70%，可以一屏看到更多）
+  const ZOOMS = [0.7, 0.85, 1, 1.15, 1.3, 1.5];
   const applyZoom = (z) => {
     document.documentElement.style.setProperty('--zoom', z);
     const up = $('#zoomBtn'), down = $('#zoomOut');
-    if (up) { up.textContent = z === 1 ? 'A+' : `A+ ${Math.round(z * 100)}%`; up.disabled = z === ZOOMS[ZOOMS.length - 1]; }
-    if (down) down.disabled = z === 1;
+    // 按钮上只写 A− / A+（顶栏不挤）；当前大小写在提示里
+    if (up) { up.title = `${lang === 'zh' ? '放大' : 'Larger'} (${Math.round(z * 100)}%)`; up.disabled = z === ZOOMS[ZOOMS.length - 1]; }
+    if (down) { down.title = `${lang === 'zh' ? '缩小' : 'Smaller'} (${Math.round(z * 100)}%)`; down.disabled = z === ZOOMS[0]; }
   };
   let zoom = store.get('mastery-zoom', 1); if (!ZOOMS.includes(zoom)) zoom = 1; applyZoom(zoom);
   // 缩小（A−）以后重新载入一次页面（停在同一页），避免 iPad Safari 缩小后不重新画页面；放大直接生效
-  const stepZoom = (d) => { const k = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); if (ZOOMS[k] === zoom) return; zoom = ZOOMS[k]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (d < 0) setTimeout(() => location.reload(), 30); else if (typeof setTopH === 'function') setTimeout(setTopH, 0); };
+  const stepZoom = (d) => { const k = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); if (ZOOMS[k] === zoom) return; zoom = ZOOMS[k]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (d < 0 || zoom < 1) setTimeout(() => location.reload(), 30); else if (typeof setTopH === 'function') setTimeout(setTopH, 0); };
   if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => stepZoom(1));
   if ($('#zoomOut')) $('#zoomOut').addEventListener('click', () => stepZoom(-1));
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
