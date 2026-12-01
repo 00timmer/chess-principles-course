@@ -11,11 +11,11 @@
       id: 'evan', name: Z('开局实战', 'Repertoire'),
       chapters: [
         { name: Z('来自他最近 9 个月的 114 局 rapid', 'From his last 9 months: 114 rapid games'), topics: topics(['ev-notebook']) },
-        { name: Z('① 时间紧张时出错（60% 的大失误，13 局超时）', '① Mistakes in time trouble (60% of big mistakes, 13 losses on time)'), topics: topics(['ev-time', 'p-routine', 'pz-mix']) },
+        { name: Z('① 时间紧张时出错（60% 的大失误，13 局超时）', '① Mistakes in time trouble (60% of big mistakes, 13 losses on time)'), topics: topics(['ev-time', 'p-routine', 'pc-catalan', 'pc-kan', 'pc-carokann', 'pz-mix']) },
         { name: Z('② 赢棋没赢下来（27% 的大失误）', '② Throwing away won positions (27% of big mistakes)'), topics: topics(['pzl-pr-defense', 'pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
         { name: Z('③ 残局（一半的大失误）', '③ Endgames (half the big mistakes)'), topics: topics(['pr-endgame', 'e-active-king', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'pz-pawn-end', 'pz-rook-end']) },
         { name: Z('④ 漏看威胁、子走到被吃的格子（17%）', '④ Missed threats, pieces left en prise (17%)'), topics: topics(['p-think', 'p-count', 'pz-hanging', 'pz-mate', 'pzl-p-king', 'pz-patterns']) },
-        { name: Z('⑤ 他的开局（执黑只得 47%）', '⑤ His openings (only 47% as Black)'), topics: topics(['ev-catalan', 'ev-carokann', 'o-prepared', 'ev-kan', 'ev-englund']) },
+        { name: Z('⑤ 他的开局（执黑只得 47%）', '⑤ His openings (only 47% as Black)'), topics: topics(['pc-catalan', 'pc-kan', 'pc-carokann', 'ev-catalan', 'ev-carokann', 'o-prepared', 'ev-kan', 'ev-englund']) },
       ],
     }] : []),
     {
@@ -59,6 +59,7 @@
       id: 'openings', name: Z('开局', 'Openings'),
       chapters: [
         { name: Z('正在用的开局（每一步为什么）', 'Current repertoire (why every move)'), topics: topics(['ev-catalan', 'ev-carokann', 'o-prepared']) },
+        { name: Z('开局之后的计划卡（下棋前看一眼）', 'Plan cards for after the opening (glance before playing)'), topics: topics(['pc-catalan', 'pc-carokann', 'pc-kan', 'pc-french']) },
         { name: Z('开局原则：先懂为什么', 'Opening principles: the why first'), topics: topics(['pr-opening', 'p-center', 'p-contest', 'p-develop', 'p-king', 'p-castle', 'p-tempo']) },
         { name: Z('其他开局与应对', 'Other openings and replies'), topics: topics(['o-italian', 'o-black-e4', 'o-black-d4', 'o-french', 'ev-kan', 'ev-englund']) },
         { name: Z('开局之后：结构与计划', 'After the opening: structures and plans'), topics: topics(['st-center', 'st-long-diag', 'st-passed-iqp', 'pr-structures']) },
@@ -108,7 +109,7 @@
   window.MINDMAP = {
     name: Z('下好国际象棋', 'Playing good chess'),
     children: [
-      { name: Z('开局实战', 'Repertoire'), color: '#c23b5a', children: ['ev-catalan*', 'ev-carokann*', 'o-prepared*', 'o-french', 'ev-time*', 'ev-kan', 'ev-englund'] },
+      { name: Z('开局实战', 'Repertoire'), color: '#c23b5a', children: ['ev-catalan*', 'ev-carokann*', 'o-prepared*', 'o-french', 'pc-catalan*', 'pc-kan*', 'pc-carokann*', 'pc-french', 'ev-time*', 'ev-kan', 'ev-englund'] },
       { name: Z('棋理大全', 'Principles library'), color: '#5b4b8a', children: ['pr-opening*', 'pr-middlegame*', 'pr-tactics*', 'pr-endgame*', 'pr-practical*', 'pr-defense*', 'pr-structures', 'pr-attack', 'pr-calculation*', 'pr-endtheory'] },
       { name: Z('规则', 'Rules'), color: '#8a7f72', who: 'dad', children: ['rules-pieces', 'rules-special', 'rules-end', 'notation'] },
       { name: Z('开局原则', 'Opening principles'), color: '#c0622f', children: ['p-center*', 'p-contest*', 'p-develop*', 'p-king*', 'p-castle*', 'p-tempo*'] },

@@ -77,6 +77,7 @@ window.XREF = [
   ['eg-protected', ['受保护的通路兵'], ['protected passed pawn']],
   ['p-castle', ['长易位还是短易位'], []],
   ['p-routine', ['五步思考流程', '思考流程'], ['thinking routine', 'five-step routine']],
+  ['pc-catalan', ['卡塔兰计划卡'], []],
   ['o-french', ['法兰西防御', '法兰西前进变化'], ['French Defence', 'French Advance']],
   ['o-prepared', ['下得不舒服', '让他不舒服', '让对方不舒服'], ['make him uncomfortable']],
 ];
