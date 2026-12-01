@@ -18,7 +18,17 @@
     {
       id: 'principles', name: Z('棋理', 'Principles'),
       chapters: [
-        { name: Z('棋理大全（102 条）', 'Principles library (102)'), topics: topics(['pr-opening', 'pr-middlegame', 'pr-tactics', 'pr-endgame', 'pr-practical', 'pr-defense', 'pr-structures', 'pr-attack', 'pr-calculation', 'pr-endtheory']) },
+        { name: (window.LESSONS['pr-opening'] || {}).node || Z('opening', 'opening'), topics: [{ lessons: ['pr-opening'], list: true }] },
+        { name: (window.LESSONS['pr-middlegame'] || {}).node || Z('middlegame', 'middlegame'), topics: [{ lessons: ['pr-middlegame'], list: true }] },
+        { name: (window.LESSONS['pr-tactics'] || {}).node || Z('tactics', 'tactics'), topics: [{ lessons: ['pr-tactics'], list: true }] },
+        { name: (window.LESSONS['pr-endgame'] || {}).node || Z('endgame', 'endgame'), topics: [{ lessons: ['pr-endgame'], list: true }] },
+        { name: (window.LESSONS['pr-practical'] || {}).node || Z('practical', 'practical'), topics: [{ lessons: ['pr-practical'], list: true }] },
+        { name: (window.LESSONS['pr-defense'] || {}).node || Z('defense', 'defense'), topics: [{ lessons: ['pr-defense'], list: true }] },
+        { name: (window.LESSONS['pr-structures'] || {}).node || Z('structures', 'structures'), topics: [{ lessons: ['pr-structures'], list: true }] },
+        { name: (window.LESSONS['pr-attack'] || {}).node || Z('attack', 'attack'), topics: [{ lessons: ['pr-attack'], list: true }] },
+        { name: (window.LESSONS['pr-calculation'] || {}).node || Z('calculation', 'calculation'), topics: [{ lessons: ['pr-calculation'], list: true }] },
+        { name: (window.LESSONS['pr-endtheory'] || {}).node || Z('endtheory', 'endtheory'), topics: [{ lessons: ['pr-endtheory'], list: true }] },
+        { name: Z('—— 以下是详细课 ——', '—— Full lessons below ——'), topics: [] },
         { name: Z('开局原则', 'Opening principles'), topics: topics(['p-center', 'p-contest', 'p-develop', 'p-king', 'p-castle', 'p-tempo']) },
         { name: Z('中局原则（详细课在“战略”标签）', 'Middlegame principles (full lessons in Strategy)'), topics: topics(['st-center', 's-bishops', 'st-b-over-n', 'st-n-over-b', 'st-bishop-pair', 'st-opp-bishops', 's-files', 'st-files-attack', 's-pawns', 'st-passed-iqp', 'st-weak-squares', 'st-blockade']) },
         { name: Z('残局原则（详细课在“残局”标签）', 'Endgame principles (full lessons in Endgame)'), topics: topics(['e-active-king', 'e-passed', 'e-zugzwang', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'eg-rook-multi', 'eg-multi', 'eg-transition']) },

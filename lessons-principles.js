@@ -26,7 +26,7 @@
         const row = (k, v, bold) => `<tr><th>${k}</th><td>${bold ? `<b>${v}</b>` : v}</td></tr>`;
         return `<table class="tbl why4">${row(h[0], a[0], true)}${x ? row(hx[0], x.goal) : ''}${row(h[1], a[1])}${x ? row(hx[1], x.benefit) + row(hx[2], x.cost) : ''}${row(h[2], a[2])}${row(h[3], a[3])}</table>`;
       };
-      blocks.push({ t: 'h', text: Z(`${k + 1}. ${p.must ? '⭐ ' : ''}${p.zh[0]}`, `${k + 1}. ${p.must ? '⭐ ' : ''}${p.en[0]}`) });
+      blocks.push({ t: 'h', pk: k, text: Z(`${k + 1}. ${p.must ? '⭐ ' : ''}${p.zh[0]}`, `${k + 1}. ${p.must ? '⭐ ' : ''}${p.en[0]}`) });
       blocks.push({ t: 'p', html: Z(tbl('zh') + (p.link ? `<p class="muted">→ <a href="#${p.link}">详细讲解：${'{{' + p.link + '}}'}</a></p>` : ''), tbl('en') + (p.link ? `<p class="muted">→ <a href="#${p.link}">Full lesson: ${'{{' + p.link + '}}'}</a></p>` : '')) });
     });
     L[id] = {

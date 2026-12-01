@@ -371,3 +371,9 @@ a.xref:hover { text-decoration-style: solid; background: var(--accent-soft); bor
 .pg-link { font-size: 14px; color: var(--accent); margin-top: auto; }
 
 .nav .legend { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12px; color:var(--muted); padding:4px 10px 8px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+.nav a.pk { font-size: 13px; padding: 2px 8px 2px 30px; color: var(--muted); }
+.nav a.pk:hover { color: var(--ink); }
+.publink { flex: none; font-size: 13px; color: var(--accent); text-decoration: none; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; margin-right: 6px; white-space: nowrap; }
+.publink:hover { background: var(--accent-soft); }
+@media (max-width: 600px) { .publink span { display: none; } }
+.blk { scroll-margin-top: 70px; }

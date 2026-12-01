@@ -181,6 +181,7 @@
     if (h === 'review') return showSpecial('review');
     if (h === 'pregame') return showSpecial('pregame');
     if (LESSONS[h]) return go(h, false);
+    const m = h.match(/^(.+)@(\d+)$/); if (m && LESSONS[m[1]]) return goPk(m[1], +m[2], false);
     return showSpecial('map');
   }
   window.addEventListener('hashchange', route);
@@ -207,6 +208,15 @@
     const first = LESSONS[lid].blocks.findIndex((b) => ['board', 'quiz', 'practice', 'trainer'].includes(b.t) || (b.t === 'choice' && b.fen));
     activate(first, false);
     window.scrollTo({ top: 0 });
+  }
+
+  // 跳到一课里的某一条原则（棋理大全）
+  function goPk(lid, k, push = true) {
+    go(lid, false);
+    if (push) setHash(`${lid}@${k}`);
+    const i = LESSONS[lid].blocks.findIndex((b) => b.pk === k);
+    const blk = document.getElementById('b' + i);
+    if (blk) setTimeout(() => { blk.scrollIntoView({ behavior: 'smooth', block: 'start' }); blk.classList.add('flash'); setTimeout(() => blk.classList.remove('flash'), 2600); }, 60);
   }
 
   /* ---------- 顶栏 ---------- */
@@ -254,6 +264,7 @@
         const tp = Object.assign({}, tp0, { lessons: tp0.lessons.filter((l) => LESSONS[l]) });
         const missing = tp0.lessons.filter((l) => !LESSONS[l]);
         if (missing.length) h += `<div class="todo"><span class="st">·</span>${lang === 'zh' ? `还有 ${missing.length} 课正在编写` : `${missing.length} more lessons in progress`}</div>`;
+        if (!tp.lessons.length && !tp0.lessons.length) continue;
         if (!tp.lessons.length) { if (missing.length) continue; h += `<div class="todo" title="${t('todo')}"><span class="st">·</span>${esc(T(tp.title))}</div>`; continue; }
         if (tp.lessons.length > 1 && tp.title) h += `<div class="sub">${esc(T(tp.title))}</div>`;
         for (const l of tp.lessons) {
@@ -261,6 +272,7 @@
           const mark = s === 'mastered' ? '★' : s === 'done' ? '✓' : s === 'seen' ? '○' : '';
           const label = tp.lessons.length > 1 || !tp.title ? T(LESSONS[l].title) : T(tp.title);
           h += `<a href="#${l}" data-l="${l}" class="${l === st.lesson ? 'on' : ''}"><span class="st s-${s}">${mark}</span>${esc(label)}</a>`;
+          if (tp0.list) LESSONS[l].blocks.forEach((b) => { if (b.pk !== undefined) h += `<a href="#${l}@${b.pk}" data-l="${l}" data-pk="${b.pk}" class="pk">${esc(T(b.text))}</a>`; });
         }
       }
     }
@@ -268,7 +280,9 @@
   }
   $('#nav').addEventListener('click', (e) => {
     const a = e.target.closest('a[data-l]'); if (!a) return;
-    e.preventDefault(); go(a.dataset.l);
+    e.preventDefault();
+    if (a.dataset.pk !== undefined) return goPk(a.dataset.l, +a.dataset.pk);
+    go(a.dataset.l);
   });
 
   /* ---------- 思维导图 ---------- */
