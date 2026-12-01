@@ -232,21 +232,15 @@
   /* ---------- 路由 ---------- */
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
+    // 从“今天”进来以后，点课里的链接（下一课、相关谜题、别的课）还留在“今天”模式，直到自己点顶上的标签
+    const keep = !!(st.focus || st.fromToday);
     if (!h || h === 'today') return showSpecial('today');
-    if (h === 'library') return showSpecial('library');
-    if (h === 'saves') return showSpecial('saves');
-    if (h === 'log') return showSpecial('log');
-    if (h === 'board') return showSpecial('board');
-    if (h === 'masters') return showSpecial('masters');
-    if (h === 'map') return showSpecial('map');
-    if (h === 'review') return showSpecial('review');
-    if (h === 'pregame') return showSpecial('pregame');
-    if (h === 'think') return showSpecial('think');
-    if (h === 'postgame') return showSpecial('postgame');
-    if (LESSONS[h]) return go(h, false);
-    const m = h.match(/^(.+)@(\d+)$/); if (m && LESSONS[m[1]]) return goPk(m[1], +m[2], false);
+    for (const sp of ['library', 'saves', 'log', 'board', 'masters', 'map', 'review', 'pregame', 'think', 'postgame']) if (h === sp) return showSpecial(sp, keep);
+    if (LESSONS[h]) { if (keep && (!st.focus || st.focus.lid !== h)) st.focus = { lid: h, kind: 'lesson' }; return go(h, false); }
+    const m = h.match(/^(.+)@(\d+)$/); if (m && LESSONS[m[1]]) { if (keep) st.focus = { lid: m[1], kind: 'lesson' }; return goPk(m[1], +m[2], false); }
     return showSpecial('today');
   }
+
   window.addEventListener('hashchange', route);
   function setHash(h) { if (decodeURIComponent(location.hash.slice(1)) !== h) history.pushState(null, '', '#' + h); }
 
@@ -269,7 +263,8 @@
     if (!LESSONS[lid]) return showSpecial('today');
     document.body.classList.remove('wide', 'nav-open');
     // 专心做题模式：从“今天”进来做 10 道题，只显示这一组，隐藏旁边的目录
-    if (st.focus && st.focus.lid !== lid) st.focus = null;
+    if (st.focus && st.focus.lid !== lid) st.focus = { lid, kind: 'lesson' };
+    if (!st.focus && st.fromToday) st.focus = { lid, kind: 'lesson' };
     st.fromToday = false;
     document.body.classList.toggle('focus', !!st.focus);
     st.lesson = lid; st.section = (inSection[lid] && inSection[lid][st.section]) ? st.section : (lessonSection[lid] || st.section);
@@ -294,7 +289,7 @@
     bar.innerHTML = `<span>${text || T0[st.section] || ''}</span><button data-gosp="today">← ${ZL('回到今天', 'Back to Today')}</button>`;
   }
   function focusBar() {
-    if (st.focus.kind === 'lesson') { todayBar(ZL(`📖 今天的新课 · 学完以后在最下面写下讲解（✍）`, `📖 Today’s lesson · when done, write your explanation at the bottom (✍)`)); return; }
+    if (st.focus.kind === 'lesson') { const nx = nextLesson(); todayBar(nx && nx.lid === st.lesson ? ZL(`📖 今天的新课 · 学完以后在最下面写下讲解（✍）`, `📖 Today’s lesson · when done, write your explanation at the bottom (✍)`) : `📖 ${esc(T(LESSONS[st.lesson].node || LESSONS[st.lesson].title))}`); return; }
     const done = (dayRec().pz || 0) - st.focus.start, goal = 10;
     let bar = document.getElementById('focusBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
@@ -328,6 +323,7 @@
   $('#tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-sec]'); if (!b) return;
     const S = SECTIONS.find((x) => x.id === b.dataset.sec);
+    st.focus = null; st.fromToday = false;
     if (S.special) return showSpecial(S.id);
     const first = S.chapters.flatMap((c) => c.topics.flatMap((tp) => tp.lessons)).find((l) => LESSONS[l]);
     st.section = S.id;
@@ -338,7 +334,7 @@
     if (st.lesson) { const a = st.active; renderTabs(); renderNav(); renderLesson(); activate(a, false); }
     else showSpecial(st.section);
   });
-  $('#homeBtn').addEventListener('click', () => showSpecial('today'));
+  $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   // 目录打开时，点目录以外的任何地方就关闭目录
   document.addEventListener('pointerdown', (e) => {
@@ -393,6 +389,7 @@
     return h + '</div>';
   }
   $('#nav').addEventListener('click', (e) => {
+    if (e.target.closest('a')) { st.focus = null; st.fromToday = false; }
     const pg = e.target.closest('a[data-pg]');
     if (pg) {
       e.preventDefault();
