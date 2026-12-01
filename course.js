@@ -10,12 +10,12 @@
     ...(window.LESSONS['ev-report'] ? [{
       id: 'evan', name: Z('开局实战', 'Repertoire'),
       chapters: [
-        { name: Z('卡塔兰、卡罗-康与实战专项', 'Catalan, Caro-Kann and practical topics'), topics: topics(['ev-notebook']) },
-        { name: Z('① 赢棋没赢下来（35% 的大失误）', '① Throwing away won positions (35% of big mistakes)'), topics: topics(['pzl-pr-defense', 'pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
-        { name: Z('② 漏看威胁、被将杀', '② Missed threats and getting mated'), topics: topics(['p-think', 'p-count', 'pz-hanging', 'pz-mate', 'pzl-p-king', 'pz-patterns']) },
-        { name: Z('③ 时间紧张时出错（53%）', '③ Mistakes in time trouble (53%)'), topics: topics(['ev-time', 'pz-mix']) },
-        { name: Z('④ 残局（53 次大失误）', '④ Endgames (53 big mistakes)'), topics: topics(['pr-endgame', 'e-active-king', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'pz-pawn-end', 'pz-rook-end']) },
-        { name: Z('⑤ 他的开局（也在“开局”标签）', '⑤ His openings (also in the Openings tab)'), topics: topics(['ev-catalan', 'ev-carokann', 'o-prepared', 'ev-kan', 'ev-englund']) },
+        { name: Z('来自他最近 9 个月的 114 局 rapid', 'From his last 9 months: 114 rapid games'), topics: topics(['ev-notebook']) },
+        { name: Z('① 时间紧张时出错（60% 的大失误，13 局超时）', '① Mistakes in time trouble (60% of big mistakes, 13 losses on time)'), topics: topics(['ev-time', 'pz-mix']) },
+        { name: Z('② 赢棋没赢下来（27% 的大失误）', '② Throwing away won positions (27% of big mistakes)'), topics: topics(['pzl-pr-defense', 'pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
+        { name: Z('③ 残局（一半的大失误）', '③ Endgames (half the big mistakes)'), topics: topics(['pr-endgame', 'e-active-king', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'pz-pawn-end', 'pz-rook-end']) },
+        { name: Z('④ 漏看威胁、子走到被吃的格子（17%）', '④ Missed threats, pieces left en prise (17%)'), topics: topics(['p-think', 'p-count', 'pz-hanging', 'pz-mate', 'pzl-p-king', 'pz-patterns']) },
+        { name: Z('⑤ 他的开局（执黑只得 47%）', '⑤ His openings (only 47% as Black)'), topics: topics(['ev-catalan', 'ev-carokann', 'o-prepared', 'ev-kan', 'ev-englund']) },
       ],
     }] : []),
     {

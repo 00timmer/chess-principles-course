@@ -138,7 +138,27 @@
       'positional/tactical': { zh: '一步战术或局面上的失误', en: 'a tactical or positional mistake', hz: '想想对方上一步的意图，再找将军、吃子、威胁。', he: 'Think about their last move’s idea, then checks, captures, threats.' },
     };
     const NB = LESSONS[NBID];
-    NBDATA.forEach((q, k) => {
+    // 按错误类型分组：每组前面加一个小标题，说明这一类错误和该练什么
+    const GROUPS = [
+      { key: (q) => q.type === 'left-piece-hanging', zh: '漏看对方的威胁', en: 'Missed the opponent’s threat', tz: '对方上一步攻击了你的一个子，你没处理。练：每步三问的第一问“他想干什么？”', te: 'His last move attacked one of your pieces and you didn’t deal with it. Train question one: “what does he want?”' },
+      { key: (q) => q.type === 'hung-moved-piece', zh: '把子走到会被吃的格子', en: 'Moved a piece where it could be taken', tz: '走之前数一数：目标格被几个子攻击、几个子保护？', te: 'Before moving, count attackers and defenders of the target square.' },
+      { key: (q) => q.type === 'allowed-mate', zh: '没看到对方的将杀', en: 'Missed a mating attack', tz: '每一步做“王的 10 秒检查”：对方有哪些将军？', te: 'Run the 10-second king check every move: what checks does he have?' },
+      { key: (q) => q.type === 'missed-win', zh: '赢棋没赢下来', en: 'Let a winning position slip', tz: '大优时先看对方的反击，再找最简单的赢法。', te: 'When winning, look at his counterplay first, then the simplest win.' },
+      { key: (q) => q.phase === 'endgame', zh: '残局技术', en: 'Endgame technique', tz: '残局三问：谁的王更积极？谁有通路兵？有没有楚茨文克？', te: 'Three endgame questions: whose king is more active? Who has a passer? Any zugzwang?' },
+      { key: (q) => q.phase === 'opening', zh: '开局', en: 'Opening', tz: '先想开局的目标：中心、出子、王的安全。', te: 'Think of the opening goals: center, development, king safety.' },
+      { key: () => true, zh: '中局的计算和判断', en: 'Middlegame calculation and judgement', tz: '先说出结构和双方的计划，再找将军、吃子、威胁。', te: 'Name the structure and both plans first, then checks, captures, threats.' },
+    ];
+    const grouped = GROUPS.map(() => []);
+    NBDATA.forEach((q) => grouped[GROUPS.findIndex((g) => g.key(q))].push(q));
+    let gi = 0;
+    const ordered = [];
+    grouped.forEach((list, i) => {
+      if (!list.length) return;
+      const G = GROUPS[i]; gi++;
+      NB.blocks.push({ t: 'h', text: { zh: `${'①②③④⑤⑥⑦'[gi - 1]} ${G.zh}（${list.length} 题）`, en: `${gi}. ${G.en} (${list.length})` } }, { t: 'tip', html: { zh: G.tz, en: G.te } });
+      list.forEach((q) => { ordered.push(q); pushQ(q, ordered.length - 1); });
+    });
+    function pushQ(q, k) {
       const ty = TYPE[q.type] || TYPE['positional/tactical'];
       const side = q.fen.split(' ')[1] === 'w';
       const meta = `${q.date || ''} · ${q.tc} · ${q.opening || ''}`;
@@ -150,7 +170,7 @@
         ok: { zh: `Stockfish 认可的好棋：${q.answers.join('、')}。用一句话写下：当时漏看了什么？`, en: `Engine-approved moves: ${q.answers.join(', ')}. In one sentence: what did you overlook back then?` },
         hint: { zh: ty.hz, en: ty.he },
       });
-    });
+    }
   }
 
   /* ---------- 课程索引 ---------- */

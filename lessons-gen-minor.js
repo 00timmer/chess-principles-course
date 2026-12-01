@@ -561,11 +561,11 @@
       ...idea(Z(`核心想法：领先时换子，算清楚兵残局`, `Core idea: trade pieces when ahead, calculate the pawn ending`), [
         `领先时把局面简化成你一定能赢的残局；落后时把局面简化成能守和的残局。`,
         `子力越少，对方反击的机会越少，多出来的兵越有分量；而兵残局里没有子能“救”错误，所以它的结果可以算出来——算得清，就是最安全的赢法。`,
-        `换对了，复杂的中局变成简单、能算清的赢棋残局，大大减少翻盘（一位 1600 分学生 35% 的大错误是把赢棋走丢）。`,
+        `换对了，复杂的中局变成简单、能算清的赢棋残局，大大减少翻盘（一位 1600 分学生 27% 的大错误是把赢棋走丢）。`,
         `换错了就没有回头路：兵残局算错常常直接变和甚至输；进入异色格象、或者把兵换光，优势也会消失。`,
         `When ahead, simplify into an ending you're sure to win; when behind, simplify into one you can hold.`,
         `The fewer pieces, the less counterplay and the more an extra pawn matters; and in a pawn ending no piece can rescue a mistake, so the result can be calculated: if you've worked it out, it's the safest way to win.`,
-        `Trade right and a messy middlegame becomes a simple, calculable winning ending: far fewer turnarounds (35% of one 1600 student’s big mistakes threw away winning positions).`,
+        `Trade right and a messy middlegame becomes a simple, calculable winning ending: far fewer turnarounds (27% of one 1600 student’s big mistakes threw away winning positions).`,
         `Trade wrong and there's no way back: a miscalculated pawn ending is often a draw or even a loss; entering opposite bishops or trading all the pawns can also kill the advantage.`,
       ]),
       { t: 'board', title: Z(`例 1：换车进入赢棋的兵残局`, `Example 1: trade rooks into a winning pawn ending`), fen: '3r4/4kppp/8/8/8/8/1P3PPP/3R2K1 w - - 0 1', note: Z(`白方多一个 b 兵（外部通路兵）。车残局里黑车会很活跃，不容易赢（Stockfish 约 +1.3）；换掉车，兵残局就是简单的胜势（约 +5.3）。`, `White has an extra b-pawn (an outside passer). In the rook ending Black's rook stays active and the win isn't easy (Stockfish about +1.3); trade rooks and the pawn ending is simply winning (about +5.3).`), marks: { g: ['b2'] },
@@ -594,7 +594,7 @@
         ] },
       { t: 'choice', q: Z(`你多一个兵，局面里有很多子。下面哪个做法最符合“转换”的原则？`, `You're a pawn up with lots of pieces on. Which follows the transition principles best?`), options: [Z(`换兵，让局面更开放`, `Trade pawns to open the position`), Z(`换子（特别是对方活跃的子），兵留着；换成兵残局前先算清楚`, `Trade pieces (especially their active ones), keep the pawns; calculate before entering a pawn ending`), Z(`什么都不换，一直进攻对方的王`, `Trade nothing and keep attacking the king`)], answer: 1, explain: Z(`领先时换子不换兵：子少了，多出来的兵越来越重要，对方的反击越来越少。兵残局最具体，算清楚再换。`, `When ahead, trade pieces, not pawns: with fewer pieces your extra pawn matters more and their counterplay shrinks. Pawn endings are concrete: calculate, then trade.`) },
       { t: 'key', html: Z(`<b>领先：换子不换兵，避开异色格象，算清楚再进兵残局。落后：换兵不换子，争取异色格象或者没有兵的车对轻子。</b>`, `<b>Ahead: trade pieces, not pawns; avoid opposite bishops; calculate before entering a pawn ending. Behind: trade pawns, not pieces; aim for opposite bishops or rook vs minor with no pawns.</b>`) },
-      { t: 'tip', html: Z(`一位 1600 分学生的数据：130 个大错误里有 53 个发生在残局，35% 是把赢棋走丢。所以领先时，在每次换子前停 10 秒问自己：<b>换完以后是什么残局？我能算清楚它是赢的吗？</b>`, `One 1600 student’s data: 53 of 130 big mistakes happened in endgames, and 35% threw away winning positions. So when ahead, pause 10 seconds before every trade: <b>what ending will this be, and can I calculate that it's winning?</b>`) },
+      { t: 'tip', html: Z(`一位 1600 分学生最近 9 个月的数据：30 个大错误里有 15 个发生在残局，27% 是把赢棋走丢。所以领先时，在每次换子前停 10 秒问自己：<b>换完以后是什么残局？我能算清楚它是赢的吗？</b>`, `one 1600 student’s last 9 months: 15 of 30 big mistakes happened in endgames, and 27% threw away winning positions. So when ahead, pause 10 seconds before every trade: <b>what ending will this be, and can I calculate that it's winning?</b>`) },
     ],
     fey: {
       ask: [Z(`为什么领先时要“换子不换兵”？`, `Why "trade pieces, not pawns" when ahead?`), Z(`为什么换成兵残局之前一定要计算？`, `Why must you calculate before entering a pawn ending?`), Z(`领先时为什么要避开异色格象？`, `Why avoid opposite-colored bishops when ahead?`)],
