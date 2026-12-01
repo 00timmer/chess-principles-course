@@ -627,8 +627,9 @@
   const nbOwner = (lid) => { const own = SECTIONS.find((S) => S.learner && inSection[lid] && inSection[lid][S.id]); return own ? own.id : ''; };
   const unlocked = (c) => c.kind === 'own' || !!prog.srs[c.key] || (c.kind === 'nb' && learner() && nbOwner(c.lid) === learner()) || c.unlock.some((l) => l && prog.visited[l]);
   const todayLog = () => prog.revlog[SRS.dayNum(Date.now())] || { n: 0, ok: 0, nw: 0 };
-  function dueCards() { const now = Date.now(); return cards().filter((c) => SRS.isDue(prog.srs[c.key], now)); }
-  const freshCards = () => cards().filter((c) => !prog.srs[c.key] && unlocked(c));
+  const mine = (c) => c.kind !== 'nb' || !learner() || nbOwner(c.lid) === learner();
+  function dueCards() { const now = Date.now(); return cards().filter((c) => mine(c) && SRS.isDue(prog.srs[c.key], now)); }
+  const freshCards = () => cards().filter((c) => mine(c) && !prog.srs[c.key] && unlocked(c));
   const newLeft = () => Math.max(0, prog.revCfg.newPerDay - todayLog().nw);
   const todayCount = () => dueCards().length + Math.min(newLeft(), freshCards().length);
   function cardLabel(c) {
@@ -867,7 +868,7 @@
   }
 
   function renderReview() {
-    let h = `<h1>${ZL('复习：跟遗忘曲线赛跑', 'Review: beat the forgetting curve')}</h1>`;
+    let h = `<h1>${ZL('复习：跟遗忘曲线赛跑', 'Review: beat the forgetting curve')}</h1>` + whoBar();
     h += `<div class="rtabs"><button data-rview="today" class="${rv.view === 'today' ? 'on' : ''}">${ZL('今天复习', 'Today')}</button><button data-rview="stats" class="${rv.view === 'stats' ? 'on' : ''}">${ZL('记忆曲线和进度', 'Memory curve & progress')}</button></div>`;
     h += rv.view === 'stats' ? statsHTML() : todayHTML();
     h += '<div id="rvTip" class="rvtip" hidden></div>';
@@ -1406,6 +1407,7 @@
   }
   $('#lesson').addEventListener('input', (e) => { if (st.section === 'postgame') pgInput(e); });
   $('#lesson').addEventListener('change', (e) => {
+    if (e.target.id === 'svPath') e.target.dataset.touched = '1';
     const sp = e.target.closest && e.target.closest('[data-svpathsel]');
     if (sp && st.section === 'saves') { const p = profiles.find((x) => x.id === sp.dataset.svpathsel); p.learner = sp.value; store.set('mastery-profiles', profiles); renderTabs(); renderSaves(); }
   });
@@ -1417,12 +1419,27 @@
   // 学习者来自课程里带 learner 的标签（私人版才有）
   const LEARNERS = SECTIONS.filter((S) => S.learner).map((S) => [S.id, S.learner]);
   const learner = () => { const x = (profile() || {}).learner || ''; return LEARNERS.some(([id]) => id === x) ? x : ''; };
+  // 每页顶上：这是谁的存档、用谁的路线；新设备第一次打开（还没选人）就问“谁在学？”
+  function whoBar() {
+    const p = profile() || {}, who = learner(), name = (LEARNERS.find(([id]) => id === who) || [])[1];
+    let h = `<div class="who">${who ? '👦' : '💾'} ${ZL('存档', 'Save')}：<b>${esc(p.name || '')}</b>${who ? ZL(`（<b>${name}</b> 的学习路线）`, ` (<b>${name}</b>’s path)`) : ZL('（通用学习路线）', ' (general path)')} <a href="#saves">${ZL('换存档 / 新存档', 'Switch / new save')} →</a></div>`;
+    if (!who && LEARNERS.length && !p.askedWho) h += `<div class="whoask"><b>${ZL('现在是谁在学？', 'Who is studying?')}</b> ${LEARNERS.map(([id, n]) => `<button class="pri" data-setwho="${id}">${esc(n)}</button>`).join(' ')} <button data-setwho="">${ZL('都不是（通用）', 'Neither (general)')}</button><div class="muted">${ZL('选了以后，今天的课、复习卡、错题本都只用他自己的。以后在“存档”里也能改。', 'After choosing, today’s lessons, review cards and notebook are all his own. You can change it later in Saves.')}</div></div>`;
+    return h;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-setwho]'); if (!b) return;
+    const p = profile(); if (!p) return;
+    p.learner = b.dataset.setwho; p.askedWho = true;
+    const n = (LEARNERS.find(([id]) => id === p.learner) || [])[1];
+    if (n && /^(存档|Save) \d+$/.test(p.name)) p.name = n;
+    store.set('mastery-profiles', profiles); CARDS = null; rv.queue = null; showSpecial(st.section === 'review' ? 'review' : 'today', st.fromToday);
+  });
   // 学习路线：学习者自己那个标签的章节顺序（已经按他的弱点排好）；没有选人时，用“棋理”标签里的详细课
   function pathStages() {
     const S = SECTIONS.find((x) => x.id === (learner() || 'principles'));
     if (!S) return [];
     const chaps = learner() ? S.chapters : S.chapters.filter((c) => c.topics.some((tp) => !tp.list) && c.topics.some((tp) => tp.lessons.length));
-    return chaps.map((c) => ({ name: c.name, lessons: [...new Set(c.topics.flatMap((tp) => (tp.list ? [] : tp.lessons)).filter((l) => LESSONS[l] && l !== 'refs'))] })).filter((s) => s.lessons.length);
+    return chaps.map((c) => ({ name: c.name, lessons: [...new Set(c.topics.flatMap((tp) => (tp.list ? [] : tp.lessons)).filter((l) => LESSONS[l] && l !== 'refs' && !/-(report|notebook)$/.test(l)))] })).filter((s) => s.lessons.length);
   }
   function nextLesson() {
     for (const [si, s] of pathStages().entries()) for (const l of s.lessons) if (lessonState(l) !== 'mastered' && !(prog.fey[l] && prog.fey[l].pending)) return { lid: l, si };
@@ -1473,7 +1490,7 @@
     const who = learner(), name = (LEARNERS.find(([id]) => id === who) || [])[1];
     const now = new Date();
     let h = `<h1>${ZL('今天学什么', 'What to study today')}</h1>`;
-    h += `<div class="who">💾 ${ZL('存档', 'Save')}：<b>${esc((profile() || {}).name || '')}</b>${who ? ZL(`（${name} 的学习路线）`, ` (${name}’s path)`) : ZL('（通用学习路线）', ' (general path)')} <a href="#saves">${ZL('换存档 / 新存档', 'Switch / new save')} →</a></div>`;
+    h += whoBar();
     const stages = pathStages(), nx = nextLesson();
     const all = stages.flatMap((s) => s.lessons), done = all.filter((l) => lessonState(l) === 'mastered').length;
     const due = todayCount(), lg = todayLog(), reviewDone = !due && lg.n > 0;
@@ -1564,7 +1581,7 @@
     h += '</div>';
     if (sv.form) {
       h += `<div class="pgform"><h3>${ZL('新存档', 'New save')}</h3><input id="svName" placeholder="${ZL('名字', 'Name')}">`;
-      if (LEARNERS.length) h += `<select id="svPath">${LEARNERS.map(([id, n]) => `<option value="${id}">${ZL(`${n} 的学习路线（按他的对局数据排序）`, `${n}’s path (ordered by his games)`)}</option>`).join('')}<option value="">${ZL('通用学习路线', 'General path')}</option></select>`;
+      if (LEARNERS.length) h += `<select id="svPath"><option value="">${ZL('通用学习路线（或者名字里写上孩子的名字，自动用他的路线）', 'General path (or put a child’s name in the save name to use his path)')}</option>${LEARNERS.map(([id, n]) => `<option value="${id}">${ZL(`${n} 的学习路线（按他的对局数据排序）`, `${n}’s path (ordered by his games)`)}</option>`).join('')}</select>`;
       h += `<div class="btns"><button class="pri" data-svcreate="1">${ZL('建立并开始', 'Create and start')}</button><button data-svcancel="1">${ZL('取消', 'Cancel')}</button></div></div>`;
     } else h += `<div class="btns"><button class="pri big" data-svnew="1">+ ${ZL('新存档', 'New save')}</button></div>`;
     if (LEARNERS.length) h += `<p class="muted">${ZL(`“学习路线”决定这个存档按什么顺序学：${LEARNERS.map(([, n]) => `按 ${n} 自己的弱点`).join('、')}，或者通用顺序。换路线不会清掉已经学过的进度，只是改变“下一课”是哪一课。`, `“Path” sets the order this save studies in: ${LEARNERS.map(([, n]) => `by ${n}’s weaknesses`).join(', ')}, or a general order. Changing it keeps all progress; it only changes which lesson comes next.`)}</p>`;
@@ -1579,7 +1596,8 @@
     if (e.target.closest('[data-svcreate]')) {
       const name = (document.getElementById('svName').value || '').trim() || ZL(`存档 ${profiles.length + 1}`, `Save ${profiles.length + 1}`);
       const pathEl = document.getElementById('svPath');
-      const p = { id: 'p' + Date.now(), name, learner: pathEl ? pathEl.value : '', created: Date.now(), last: Date.now() };
+      const byName = LEARNERS.find(([, n]) => new RegExp(n, 'i').test(name));
+      const p = { id: 'p' + Date.now(), name, learner: pathEl && pathEl.dataset.touched ? pathEl.value : byName ? byName[0] : pathEl ? pathEl.value : '', created: Date.now(), last: Date.now() };
       profiles.push(p); store.set('mastery-profiles', profiles); store.set('mastery-progress:' + p.id, {});
       switchTo(p.id); return true;
     }

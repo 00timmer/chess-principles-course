@@ -661,3 +661,7 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 .nav { top: calc((var(--topH, 96px) + 16px) / var(--zoom, 1)); max-height: calc((100vh - var(--topH, 96px) - 32px) / var(--zoom, 1)); }
 .board-panel { top: calc(var(--topH, 96px) + 16px); }
 @media (max-width: 820px) { .nav { top: var(--topH, 96px); max-height: none; } .board-panel { top: auto; } }
+/* 新设备第一次打开：问“谁在学？” */
+.whoask { margin: 10px 0 14px; padding: 12px 14px; border: 2px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
+.whoask button { margin: 6px 6px 0 0; }
+.whoask .muted { margin-top: 6px; }
