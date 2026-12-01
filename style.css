@@ -618,10 +618,15 @@ body.focus .layout { grid-template-columns: minmax(0, 1fr) auto; }
 .tabs button:first-child { margin-left: auto; }
 .tabs button:last-child { margin-right: auto; }
 
-/* 宽屏（iPad 以上）：标签放在整页的正中间 */
-@media (min-width: 780px) {
-  .top { position: sticky; }
-  .tabs { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100% - 470px); }
-  .publink { margin-left: auto; }
+/* 顶栏分三栏：左（菜单、标题）· 中（标签）· 右（公开版、语言）。左右两栏一样宽，标签就在整页正中间 */
+.top-l, .top-r { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.top-l .brand { overflow: hidden; text-overflow: ellipsis; }
+.top-r { justify-content: flex-end; }
+@media (min-width: 600px) {
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .tabs { justify-self: center; max-width: 100%; }
   .tabs button:first-child, .tabs button:last-child { margin-left: 0; margin-right: 0; }
 }
+/* 没有目录的页面（今天、复习、资料库……）和专心模式：内容从最左边开始占满，不要留出目录那一栏的空白 */
+body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
+@media (max-width: 1180px) { body.focus .board-panel { grid-column: 1; } }
