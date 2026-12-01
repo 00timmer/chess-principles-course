@@ -417,19 +417,42 @@
     const re = list.length ? new RegExp(list.map((x) => (x.en ? `\\b${reEsc(x.w)}\\b` : reEsc(x.w))).join('|'), 'gi') : null;
     return { map, re };
   })();
+  // 按课名找课：完全相同（标题或短名）优先；有“见…那一课”提示时，也接受标题里包含这个名字的课（取最短的标题）
+  let NAMES = null;
+  function lessonByName(name, hinted) {
+    if (!NAMES) { NAMES = []; for (const [id, L] of Object.entries(LESSONS)) for (const v of [L.title, L.node]) if (v) for (const x of [v.zh, v.en]) if (x) NAMES.push([x.toLowerCase(), id]); }
+    if (NAMES && !NAMES.pr) { NAMES.pr = 1; for (const [cat, list] of Object.entries(window.PRINCIPLES || {})) list.forEach((p, k) => { for (const x of [p.zh[0], p.en[0]]) NAMES.push([x.toLowerCase(), `pr-${cat}@${k}`]); }); }
+    const n = name.toLowerCase().trim();
+    const exact = NAMES.find(([x]) => x === n); if (exact) return exact[1];
+    if (!hinted || n.length < 3) return null;
+    const hits = NAMES.filter(([x]) => x.includes(n)).sort((a, b) => a[0].length - b[0].length);
+    return hits.length ? hits[0][1] : null;
+  }
   function linkify(html, curLid) {
-    if (!XR.re || !html) return html;
+    if (!html) return html;
     const used = new Set();
     let inA = 0;
     return String(html).split(/(<[^>]+>)/).map((part) => {
       if (part.startsWith('<')) { if (/^<a[\s>]/i.test(part)) inA++; else if (/^<\/a>/i.test(part)) inA = Math.max(0, inA - 1); return part; }
       if (inA) return part;
-      return part.replace(XR.re, (m) => {
+      const xr = (txt) => (XR.re ? txt.replace(XR.re, (m) => {
         const lid = XR.map.get(m.toLowerCase());
         if (!lid || lid === curLid || used.has(lid) || !LESSONS[lid]) return m;
         used.add(lid);
         return `<a class="xref" href="#${lid}" title="${esc(T(LESSONS[lid].title))}">${m}</a>`;
-      });
+      }) : txt);
+      // 引号里写的课名（比如：见“对付恩格伦弃兵”那一课）也变成链接
+      const bits = part.split(/(“[^”]{2,40}”)/);
+      return bits.map((b, k) => {
+        if (k % 2 === 0) return xr(b);
+        const name = b.slice(1, -1), after = bits[k + 1] || '', before = bits[k - 1] || '';
+        const hinted = /^\s*(那一课|这一课|一课|课|标签|lesson)/i.test(after) || /(见|see( the)?)\s*$/i.test(before);
+        const lid = lessonByName(name, hinted);
+        const base = lid && lid.split('@')[0];
+        if (!lid || base === curLid || !LESSONS[base]) return xr(b);
+        used.add(lid);
+        return `<a class="xref" href="#${lid}" title="${esc(T(LESSONS[base].title))}">${b}</a>`;
+      }).join('');
     }).join('');
   }
 
