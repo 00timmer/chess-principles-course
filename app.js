@@ -250,8 +250,9 @@
   window.addEventListener('hashchange', route);
   function setHash(h) { if (decodeURIComponent(location.hash.slice(1)) !== h) history.pushState(null, '', '#' + h); }
 
-  function showSpecial(id) {
+  function showSpecial(id, fromToday) {
     st.focus = null; document.body.classList.remove('focus');
+    st.fromToday = !!fromToday && id !== 'today';
     st.section = id; st.lesson = null; st.P = null; st.active = -1;
     document.body.classList.add('wide');
     if (id === 'today') { if (location.hash) history.pushState(null, '', location.pathname + location.search); }
@@ -260,6 +261,7 @@
     renderTabs(); renderNav();
     hidePanel();
     if (id === 'today') renderToday(); else if (id === 'library') renderLibrary(); else if (id === 'saves') renderSaves(); else if (id === 'log') renderDad(); else if (id === 'board') renderBoardPage(); else if (id === 'masters') renderMasters(); else if (id === 'map') renderMap(); else if (id === 'pregame') renderPregame(); else if (id === 'think') renderThink(); else if (id === 'postgame') renderPostgame(); else renderReview();
+    if (st.fromToday) todayBar();
     window.scrollTo({ top: 0 });
   }
 
@@ -268,6 +270,7 @@
     document.body.classList.remove('wide', 'nav-open');
     // 专心做题模式：从“今天”进来做 10 道题，只显示这一组，隐藏旁边的目录
     if (st.focus && st.focus.lid !== lid) st.focus = null;
+    st.fromToday = false;
     document.body.classList.toggle('focus', !!st.focus);
     st.lesson = lid; st.section = (inSection[lid] && inSection[lid][st.section]) ? st.section : (lessonSection[lid] || st.section);
     prog.visited[lid] = prog.visited[lid] || Date.now();
@@ -280,7 +283,15 @@
     if (st.focus) focusBar();
     window.scrollTo({ top: 0 });
   }
+  // 从“今天”打开的页面：顶上加一条“回到今天”，标签停在“今天”
+  function todayBar(text) {
+    let bar = document.getElementById('focusBar');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
+    const T0 = { review: ZL('🔁 今天的复习', '🔁 Today’s review'), think: ZL('⏱ 出声思考', '⏱ Think-aloud'), pregame: ZL('📣 赛前口诀', '📣 Pre-game'), postgame: ZL('✍ 赛后复盘', '✍ Post-game review') };
+    bar.innerHTML = `<span>${text || T0[st.section] || ''}</span><button data-gosp="today">← ${ZL('回到今天', 'Back to Today')}</button>`;
+  }
   function focusBar() {
+    if (st.focus.kind === 'lesson') { todayBar(ZL(`📖 今天的新课 · 学完以后在最下面写下讲解（✍）`, `📖 Today’s lesson · when done, write your explanation at the bottom (✍)`)); return; }
     const done = (dayRec().pz || 0) - st.focus.start, goal = 10;
     let bar = document.getElementById('focusBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
@@ -301,7 +312,7 @@
 
   /* ---------- 顶栏 ---------- */
   function renderTabs() {
-    const cur = st.focus ? 'today' : st.lesson ? (lessonSection[st.lesson] && st.section) : st.section;
+    const cur = st.focus || st.fromToday ? 'today' : st.lesson ? (lessonSection[st.lesson] && st.section) : st.section;
     const primary = ['today', 'review', ...(learner() ? [learner()] : LEARNERS.map(([id]) => id)), 'library'];
     $('#tabs').innerHTML = SECTIONS.filter((S) => primary.includes(S.id) || S.id === cur).map((S) => {
       let badge = '';
@@ -804,6 +815,7 @@
     h += rv.view === 'stats' ? statsHTML() : todayHTML();
     h += '<div id="rvTip" class="rvtip" hidden></div>';
     $('#lesson').innerHTML = h;
+    if (st.fromToday) todayBar();
   }
   function rgrade(g) {
     const c = rv.queue.shift(), now = Date.now();
@@ -1050,6 +1062,7 @@
     }
     $('#lesson').innerHTML = h;
     if (th.phase === 'run') thTick();
+    if (st.fromToday) todayBar();
   }
   function thClick(e) {
     const ty = e.target.closest('[data-thtype]'); if (ty) { th.type = prog.thinkType = ty.dataset.thtype; saveProg(); renderThink(); return true; }
@@ -1405,7 +1418,7 @@
     if (nx) {
       const L0 = LESSONS[nx.lid], st0 = lessonState(nx.lid);
       const what = st0 === 'done' ? ZL('练习都做对了，还差最后一步：在课尾<b>写下讲解、对照要点打勾</b>（✍）。', 'Exercises done. Last step: <b>write your explanation and tick the key points</b> at the end (✍).') : st0 === 'seen' ? ZL('上次看过了：把练习做完，再在课尾写下讲解。', 'Seen before: finish the exercises, then write your explanation at the end.') : ZL('读一遍、把棋盘上的着法走一遍、做练习，最后在课尾用自己的话<b>写下讲解、对照要点打勾</b>（✍）。写完就可以学下一课；爸爸有空时再讲给他听，拿到 ★。', 'Read it, step through the boards, do the exercises, then at the end <b>write your explanation and tick the key points</b> (✍). Then go on to the next lesson; explain it to Dad when he’s free to earn the ★.');
-      h += step(false, '📖', ZL(`新课：${esc(T(L0.title))}（约 12 分钟）`, `New lesson: ${esc(T(L0.title))} (~12 min)`), `${ZL(`学习路线第 ${nx.si + 1} 段 · ${esc(T(stages[nx.si].name))}`, `Path stage ${nx.si + 1} · ${esc(T(stages[nx.si].name))}`)}<br>${what}`, `<button class="pri" data-go="${nx.lid}">${ZL('打开这一课', 'Open lesson')} →</button>`);
+      h += step(false, '📖', ZL(`新课：${esc(T(L0.title))}（约 12 分钟）`, `New lesson: ${esc(T(L0.title))} (~12 min)`), `${ZL(`学习路线第 ${nx.si + 1} 段 · ${esc(T(stages[nx.si].name))}`, `Path stage ${nx.si + 1} · ${esc(T(stages[nx.si].name))}`)}<br>${what}`, `<button class="pri" data-golesson="${nx.lid}">${ZL('打开这一课', 'Open lesson')} →</button>`);
       if (pz && pz !== nx.lid) h += step(false, '🧩', ZL('做 10 道相关谜题（10 分钟）', '10 related puzzles (10 min)'), ZL(`${esc(T(LESSONS[pz].title))}。每题先说出和哪条棋理有关，再找着法。`, `${esc(T(LESSONS[pz].title))}. Name the principle first, then find the move.`), `<button data-gofocus="${pz}">${ZL('去做题', 'Go')} →</button>`);
     } else h += step(true, '📖', ZL('学习路线全部完成 🎉', 'Path complete 🎉'), ZL('每一课都讲给爸爸听过了。继续复习，并在资料库里挑想深入的内容。', 'Every lesson explained to Dad. Keep reviewing and pick deeper topics from the Library.'));
     const pend = Object.entries(prog.fey).filter(([l, f]) => f && f.pending && !f.heard && LESSONS[l]);
@@ -1461,8 +1474,9 @@
       delete f.pending; delete f.dad; f.redo = Date.now(); saveProg(); renderToday(); return true;
     }
 
-    const g = e.target.closest('[data-gosp]'); if (g) { showSpecial(g.dataset.gosp); return true; }
-    const gf = e.target.closest('[data-gofocus]'); if (gf) { st.focus = { lid: gf.dataset.gofocus, start: dayRec().pz || 0 }; go(gf.dataset.gofocus); return true; }
+    const g = e.target.closest('[data-gosp]'); if (g) { showSpecial(g.dataset.gosp, g.dataset.gosp !== 'today'); return true; }
+    const gf = e.target.closest('[data-gofocus]'); if (gf) { st.focus = { lid: gf.dataset.gofocus, kind: 'pz', start: dayRec().pz || 0 }; go(gf.dataset.gofocus); return true; }
+    const gl = e.target.closest('[data-golesson]'); if (gl) { st.focus = { lid: gl.dataset.golesson, kind: 'lesson' }; go(gl.dataset.golesson); return true; }
     if (e.target.closest('[data-todaycopy]')) { copyText(daySummary(window.SRS.dayNum(Date.now())), document.getElementById('todayMsg')); return true; }
     return false;
   }
@@ -1935,6 +1949,7 @@
     const panel = $('#boardPanel');
     if (panel.parentElement !== $('.layout')) $('.layout').appendChild(panel);
     $('#lesson').innerHTML = h;
+    if (st.focus && st.focus.lid === st.lesson) setTimeout(focusBar, 0);
   }
   const card = (i, ic, title, sub, done) =>
     `<button class="card" data-card="${i}"><span class="ic">${ic}</span><span><span class="ct">${esc(title)}</span>${sub ? `<br><span class="cs">${sub}</span>` : ''}</span>${done ? '<span class="done">✓</span>' : ''}</button>`;
