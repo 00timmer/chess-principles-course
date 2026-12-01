@@ -598,3 +598,10 @@ body.focus .layout { grid-template-columns: minmax(0, 1fr) auto; }
 .focusbar button.pri { background: var(--accent); color: #fff; border-color: var(--accent); }
 /* “回到今天”那一条：滑到哪里都固定在顶部（顶栏下面） */
 .focusbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--topH, 56px)); z-index: 15; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.prep { display: grid; gap: 8px; max-width: 760px; margin-bottom: 18px; }
+.prep details { border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; background: var(--bg); }
+.prep summary { cursor: pointer; font-weight: 600; }
+.prep .chk { display: block; margin: 6px 0; font-size: 15px; }
+.goals { display: grid; gap: 6px; margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
+.pgrow button.on { background: var(--accent-soft); border-color: var(--accent); }
+.pgrow button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 4px 10px; }
