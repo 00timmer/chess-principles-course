@@ -454,6 +454,7 @@
     const secList = secObj && secObj.chapters ? secObj.chapters.flatMap((c) => c.topics.flatMap((tp) => tp.lessons)).filter((l) => LESSONS[l]) : [];
     const seq = secList.includes(lid) ? secList : order;
     const k = seq.indexOf(lid), prev = seq[k - 1], next = seq[k + 1];
+    h += `<p class="muted reset-row"><button class="linkbtn" data-reset="${lid}">${lang === 'zh' ? '↺ 重置这一课的进度（符号改回空白）' : '↺ Reset this lesson’s progress (back to blank)'}</button></p>`;
     h += `<div class="pager">${prev ? `<button data-go="${prev}">← ${esc(T(LESSONS[prev].title))}</button>` : '<span></span>'}${next ? `<button data-go="${next}">${esc(T(LESSONS[next].title))} →</button>` : ''}</div>`;
     const panel = $('#boardPanel');
     if (panel.parentElement !== $('.layout')) $('.layout').appendChild(panel);
@@ -469,7 +470,7 @@
     h += `<div class="fstep"><b>${t('fey1')}</b><ol>${F.ask.map((q) => `<li>${T(q)}</li>`).join('')}</ol><textarea id="feyText" placeholder="${esc(t('feyPh'))}">${esc(f.text || '')}</textarea></div>`;
     h += `<div class="fstep"><b>${t('fey2')}</b>${F.check.map((c, k) => `<label class="chk"><input type="checkbox" data-fchk="${k}" ${checks[k] ? 'checked' : ''}> ${T(c)}</label>`).join('')}</div>`;
     h += `<div class="fstep"><b>${t('fey3')}</b><ul>${(F.listener || []).map((q) => `<li>${T(q)}</li>`).join('')}</ul>`;
-    if (f.heard) h += `<div class="fb good">${t('feyDone', new Date(f.heard).toLocaleDateString())}</div>`;
+    if (f.heard) h += `<div class="fb good">${t('feyDone', new Date(f.heard).toLocaleDateString())}</div><div class="btns"><button data-fey="undo">${lang === 'zh' ? '↺ 撤销（★ 改回没讲过）' : '↺ Undo (remove the ★)'}</button></div>`;
     else h += `<div class="btns"><button class="pri" data-fey="ok">${t('feyOk')}</button><button data-fey="no">${t('feyNo')}</button></div><div id="feyMsg"></div>`;
     h += '</div>';
     const n = (LESSONS[lid].cards || []).length;
@@ -507,9 +508,19 @@
     const br = e.target.closest('[data-br]');
     if (br) { const k = br.dataset.br; prog.collapsed[k] = !prog.collapsed[k]; saveProg(); return drawMindmap(); }
     const c = e.target.closest('[data-card]'); if (c) return activate(+c.dataset.card, true);
+    const rs = e.target.closest('[data-reset]');
+    if (rs) {
+      const lid = rs.dataset.reset;
+      if (!confirm(lang === 'zh' ? '把这一课的进度清空？（看过、练习、费曼讲解都会清掉，符号改回空白）' : 'Clear this lesson’s progress? (visited, exercises and the Feynman check are all cleared)')) return;
+      delete prog.visited[lid]; delete prog.fey[lid];
+      for (const k of Object.keys(prog.solved)) if (k.startsWith(lid + '#')) delete prog.solved[k];
+      saveProg(); renderLesson(); renderNav(); activate(st.active, false);
+      return;
+    }
     const fy = e.target.closest('[data-fey]');
     if (fy) {
       const F = LESSONS[st.lesson].fey, f = prog.fey[st.lesson] = prog.fey[st.lesson] || {};
+      if (fy.dataset.fey === 'undo') { delete f.heard; saveProg(); renderLesson(); renderNav(); activate(st.active, false); document.getElementById('fey').scrollIntoView({ block: 'center' }); return; }
       if (fy.dataset.fey === 'no') { $('#feyMsg').innerHTML = `<div class="fb info">${t('feyNoTip')}</div>`; return; }
       const all = F.check.every((_, k) => (f.checks || [])[k]);
       if (!all) { $('#feyMsg').innerHTML = `<div class="fb bad">${t('feyNeed')}</div>`; return; }

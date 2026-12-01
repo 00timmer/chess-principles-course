@@ -377,3 +377,6 @@ a.xref:hover { text-decoration-style: solid; background: var(--accent-soft); bor
 .publink:hover { background: var(--accent-soft); }
 @media (max-width: 600px) { .publink span { display: none; } }
 .blk { scroll-margin-top: 70px; }
+.linkbtn { background: none; border: none; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
+.linkbtn:hover { color: var(--accent); }
+.reset-row { text-align: right; margin: 18px 0 4px; }
