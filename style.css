@@ -596,3 +596,5 @@ body.focus .layout { grid-template-columns: minmax(0, 1fr) auto; }
 .focusbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--green-soft); border: 1px solid var(--green); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; font-size: 15px; }
 .focusbar button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 5px 12px; }
 .focusbar button.pri { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* “回到今天”那一条：滑到哪里都固定在顶部（顶栏下面） */
+.focusbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--topH, 56px)); z-index: 15; box-shadow: 0 2px 8px rgba(0,0,0,.08); }

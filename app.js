@@ -284,6 +284,9 @@
     window.scrollTo({ top: 0 });
   }
   // 从“今天”打开的页面：顶上加一条“回到今天”，标签停在“今天”
+  // 顶栏的高度（手机上会换行，高度不一样），让“回到今天”那一条贴在顶栏下面
+  const setTopH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--topH', t.offsetHeight + 'px'); };
+  window.addEventListener('resize', setTopH); setTimeout(setTopH, 0);
   function todayBar(text) {
     let bar = document.getElementById('focusBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
