@@ -319,6 +319,9 @@
       if (S.id === 'review') { const n = todayCount(); if (n) badge = `<span class="badge">${n}</span>`; }
       return `<button data-sec="${S.id}" class="${S.id === cur ? 'on' : ''}">${T(S.name)}${badge}</button>`;
     }).join('');
+    // 窄屏标签放不下时，把当前标签滑到看得见的地方（只滑标签这一行，不动页面）
+    const tb = $('#tabs'), on = tb.querySelector('.on');
+    if (on && tb.scrollWidth > tb.clientWidth) { const l = on.offsetLeft - tb.offsetLeft, r = l + on.offsetWidth; if (l < tb.scrollLeft) tb.scrollLeft = l - 8; else if (r > tb.scrollLeft + tb.clientWidth) tb.scrollLeft = r - tb.clientWidth + 8; }
     $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   }
