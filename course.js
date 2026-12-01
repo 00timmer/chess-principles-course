@@ -45,7 +45,7 @@
     {
       id: 'openings', name: Z('开局', 'Openings'),
       chapters: [
-        { name: Z('正在用的开局（每一步为什么）', 'Current repertoire (why every move)'), topics: topics(['ev-catalan', 'ev-carokann']) },
+        { name: Z('正在用的开局（每一步为什么）', 'Current repertoire (why every move)'), topics: topics(['ev-catalan', 'ev-carokann', 'o-prepared']) },
         { name: Z('开局原则：先懂为什么', 'Opening principles: the why first'), topics: topics(['pr-opening', 'p-center', 'p-contest', 'p-develop', 'p-king', 'p-castle', 'p-tempo']) },
         { name: Z('其他开局与应对', 'Other openings and replies'), topics: topics(['o-italian', 'o-black-e4', 'o-black-d4', 'ev-kan', 'ev-englund']) },
         { name: Z('开局之后：结构与计划', 'After the opening: structures and plans'), topics: topics(['st-center', 'st-long-diag', 'st-passed-iqp', 'pr-structures']) },
@@ -95,7 +95,7 @@
   window.MINDMAP = {
     name: Z('下好国际象棋', 'Playing good chess'),
     children: [
-      { name: Z('开局实战', 'Repertoire'), color: '#c23b5a', children: ['ev-catalan*', 'ev-carokann*', 'ev-time*', 'ev-kan', 'ev-englund'] },
+      { name: Z('开局实战', 'Repertoire'), color: '#c23b5a', children: ['ev-catalan*', 'ev-carokann*', 'o-prepared*', 'ev-time*', 'ev-kan', 'ev-englund'] },
       { name: Z('棋理大全', 'Principles library'), color: '#5b4b8a', children: ['pr-opening*', 'pr-middlegame*', 'pr-tactics*', 'pr-endgame*', 'pr-practical*', 'pr-defense*', 'pr-structures', 'pr-attack', 'pr-calculation*', 'pr-endtheory'] },
       { name: Z('规则', 'Rules'), color: '#8a7f72', who: 'dad', children: ['rules-pieces', 'rules-special', 'rules-end', 'notation'] },
       { name: Z('开局原则', 'Opening principles'), color: '#c0622f', children: ['p-center*', 'p-contest*', 'p-develop*', 'p-king*', 'p-castle*', 'p-tempo*'] },
