@@ -482,6 +482,7 @@
     });
     h += '</div>';
     $('#lesson').innerHTML = h;
+    if (st.fromToday) todayBar();
   }
 
   /* ---------- 复习（遗忘曲线 · 间隔重复，见 srs.js） ---------- */
@@ -1279,6 +1280,7 @@
       h += `<p class="muted">${ZL('复盘记录只存在这台设备的浏览器里；“复制给老师”可以把一盘的复盘变成文字发出去。', 'Reviews are stored in this browser only; “Copy for teacher” turns one review into text you can send.')}</p>`;
     }
     $('#lesson').innerHTML = h;
+    if (st.fromToday) todayBar();
   }
   function pgClick(e) {
     if (e.target.closest('[data-pgnew]')) { pg.edit = blankReview(); renderPostgame(); return true; }
@@ -1438,7 +1440,7 @@
       h += step(false, '✋', ZL(`需要爸爸 5 分钟（爸爸不用懂棋）：讲 ${pend.length} 课给爸爸听`, `Needs Dad for 5 minutes (no chess needed): explain ${pend.length} lesson${pend.length > 1 ? 's' : ''}`), ZL('他合上屏幕讲，爸爸按下面的检查表听。<b>“没问题”“我懂了”不算</b>：要讲得出具体的东西、摆得出例子、说得出例外。', 'He closes the screen and explains; Dad listens with the checklist below. <b>“I get it” doesn’t count</b>: it must be specific, shown on a board, with the exception.') + items);
     }
     h += step(thinkWeek >= 2, '⏱', ZL(`出声思考 3 个局面（每周 2–3 次，这周已练 ${thinkWeek} 次）`, `Think aloud on 3 positions (2–3× a week; ${thinkWeek} this week)`), ZL('最好有爸爸听着按按钮；一个人练也可以：自己边说边点。', 'Best with Dad tapping the buttons; alone works too: say it and tap yourself.'), `<button data-gosp="think">${ZL('开始', 'Start')} →</button>`);
-    h += `</ol><div class="btns"><button data-todaycopy="1">📋 ${ZL('学完了：复制今天的小结发给爸爸', 'Done: copy today’s summary for Dad')}</button><a class="btn" href="#log">📊 ${ZL('我的学习记录', 'My study log')}</a></div><div id="todayMsg" class="muted"></div><div class="today-more"><b>${ZL('有比赛的日子：', 'On game days:')}</b> ${ZL('赛前看', 'before:')} <a href="#pregame">📣 ${ZL('赛前口诀', 'pre-game rhymes')}</a> · ${ZL('赛后填', 'after:')} <a href="#postgame">✍ ${ZL('赛后复盘', 'post-game review')}</a>${prog.reviews.length ? ZL(`（已写 ${prog.reviews.length} 盘）`, ` (${prog.reviews.length} so far)`) : ''}</div>`;
+    h += `</ol><div class="btns"><button data-todaycopy="1">📋 ${ZL('学完了：复制今天的小结发给爸爸', 'Done: copy today’s summary for Dad')}</button><a class="btn" href="#log">📊 ${ZL('我的学习记录', 'My study log')}</a></div><div id="todayMsg" class="muted"></div><div class="today-more"><b>${ZL('有比赛的日子：', 'On game days:')}</b> ${ZL('赛前看', 'before:')} <a href="#pregame" data-gosp="pregame">📣 ${ZL('赛前口诀', 'pre-game rhymes')}</a> · ${ZL('赛后填', 'after:')} <a href="#postgame" data-gosp="postgame">✍ ${ZL('赛后复盘', 'post-game review')}</a>${prog.reviews.length ? ZL(`（已写 ${prog.reviews.length} 盘）`, ` (${prog.reviews.length} so far)`) : ''}</div>`;
     // 学习路线
     h += `<h2>${ZL('学习路线', 'Learning path')} <span class="muted">${ZL(`★ ${done} / ${all.length} 课`, `★ ${done} / ${all.length} lessons`)}</span></h2>`;
     h += `<p class="muted">${who ? ZL(`这是按 ${name} 自己的对局数据排的顺序：最该补的放在最前面。一课写完讲解（✍）就可以往下走；讲给爸爸听懂了是 ★。`, `Ordered from ${name}’s own game data: the biggest weaknesses first. Writing the explanation (✍) moves you on; explaining it to Dad earns the ★.`) : (LEARNERS.length ? ZL('这个存档用的是通用顺序。在“存档”里点“换路线”，换成某个孩子自己的路线，就会按他的弱点排序。', 'This save uses the general order. In Saves, use “Change path” to switch to a child’s own path, ordered by his weaknesses.') : ZL('按棋理课的顺序：开局、中局、残局、思考方法。', 'In principles order: opening, middlegame, endgame, thinking.'))}</p><div class="path">`;
@@ -1474,7 +1476,7 @@
       delete f.pending; delete f.dad; f.redo = Date.now(); saveProg(); renderToday(); return true;
     }
 
-    const g = e.target.closest('[data-gosp]'); if (g) { showSpecial(g.dataset.gosp, g.dataset.gosp !== 'today'); return true; }
+    const g = e.target.closest('[data-gosp]'); if (g) { e.preventDefault(); showSpecial(g.dataset.gosp, g.dataset.gosp !== 'today'); return true; }
     const gf = e.target.closest('[data-gofocus]'); if (gf) { st.focus = { lid: gf.dataset.gofocus, kind: 'pz', start: dayRec().pz || 0 }; go(gf.dataset.gofocus); return true; }
     const gl = e.target.closest('[data-golesson]'); if (gl) { st.focus = { lid: gl.dataset.golesson, kind: 'lesson' }; go(gl.dataset.golesson); return true; }
     if (e.target.closest('[data-todaycopy]')) { copyText(daySummary(window.SRS.dayNum(Date.now())), document.getElementById('todayMsg')); return true; }
@@ -1685,6 +1687,7 @@
     h += `<h2>${ZL('范例对局', 'Model games')}</h2><p class="muted">${ZL('都是大师用这个开局赢下来的真实对局。先“看对局”，再“猜着法”：自己当赢的那一方，每一步先猜再看大师怎么走。', 'Real master wins with this opening. First watch, then play “guess the move”: take the winning side and guess each move before seeing the master’s.')}${PLANCARD[mt.root] && LESSONS[PLANCARD[mt.root]] ? ` <a href="#${PLANCARD[mt.root]}">${ZL('先看计划卡', 'Plan card first')} →</a>` : ''}</p>`;
     h += `<div class="mgames">${games.map((g) => { const best = (prog.guess || {})[g.id]; return `<div class="mgame"><div><b>${esc(g.w.name)}</b> (${g.w.rating}) – <b>${esc(g.b.name)}</b> (${g.b.rating}) · ${g.year} · ${esc(g.result)}<div class="muted">${esc(T(LABELNAME[g.label] || { zh: g.label, en: g.label }))} · ${Math.ceil(g.moves.length / 2)} ${ZL('回合', 'moves')}${best ? ' · ' + ZL(`猜着法最好成绩 ${best}%`, `best guess score ${best}%`) : ''}</div></div><div class="btns"><button data-mgame="${g.id}">${ZL('看对局', 'Watch')}</button><button class="pri" data-mguess="${g.id}">${ZL('猜着法', 'Guess the move')}</button></div></div>`; }).join('')}</div>`;
     $('#lesson').innerHTML = h;
+    if (st.fromToday) todayBar();
   }
   // 对局查看 / 猜着法
   function gStates(g) { let s = E.parseFEN(E.START); const st = [{ s, m: null }]; for (const san of g.moves) { const m = E.legalMoves(s).find((x) => E.san(s, x) === san); if (!m) break; s = E.makeMove(s, m); st.push({ s, m }); } return st; }
@@ -1806,6 +1809,7 @@
     h += `<div class="pgrow fbfen"><input id="fbFen" value="${esc(E.toFEN(fb.s))}"><button data-fbload="1">${ZL('用这个 FEN', 'Load FEN')}</button><button data-fbcopy="1">📋 ${ZL('复制 FEN', 'Copy FEN')}</button></div><div class="muted" id="fbMsg">${fb.msg || ZL('FEN 是记录一个局面的一行文字：chess.com 分析页“分享”里能复制，也能贴到这里。', 'FEN is one line describing a position: copy it from chess.com’s Share, or paste one here.')}</div>`;
     h += '</div></div>';
     $('#lesson').innerHTML = h; fb.msg = '';
+    if (st.fromToday) todayBar();
   }
   function boardClick(e) {
     const md = e.target.closest('[data-fbmode]'); if (md) { fb.edit = md.dataset.fbmode === 'edit'; fb.sel = -1; fb.targets = []; renderBoardPage(); return true; }
@@ -1975,7 +1979,8 @@
 
   $('#lesson').addEventListener('click', (e) => {
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
-    const gsp = e.target.closest('[data-gosp]'); if (gsp && st.lesson) { st.focus = null; document.body.classList.remove('focus'); return showSpecial(gsp.dataset.gosp); }
+    // “回到今天”这类按钮：课里、复习、出声思考等所有页面都要能用（“今天”页面自己的按钮由 todayClick 处理）
+    const gsp = e.target.closest('[data-gosp]'); if (gsp && (st.lesson || st.section !== 'today')) { st.focus = null; document.body.classList.remove('focus'); return showSpecial(gsp.dataset.gosp); }
     const mo = e.target.closest('[data-mopen]'); if (mo) { e.preventDefault(); mt.root = mo.dataset.mopen; mt.path = []; mt.game = null; return showSpecial('masters'); }
     const sg = e.target.closest('[data-sec-go]'); if (sg) return showSpecial(sg.dataset.secGo);
     if (e.target.closest('[data-review]')) return showSpecial('review');
