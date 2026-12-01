@@ -128,7 +128,8 @@
   }
 
   /* ---------- 错题本：把分析出的局面变成测验 ---------- */
-  if (window.EVAN_NOTEBOOK && LESSONS['ev-notebook']) {
+  for (const [NBDATA, NBID] of [[window.EVAN_NOTEBOOK, 'ev-notebook'], [window.ELVIN_NOTEBOOK, 'el-notebook']]) {
+    if (!NBDATA || !LESSONS[NBID]) continue;
     const TYPE = {
       'left-piece-hanging': { zh: '有一个子原来就被攻击，却没处理（漏看了对方的威胁）', en: 'a piece was already attacked and was left hanging (missed threat)', hz: '先看看：对方上一步在攻击你的哪个子？', he: 'First: which of your pieces did their last move attack?' },
       'hung-moved-piece': { zh: '把子走到了会被吃掉的格子', en: 'moved a piece to a square where it could be taken', hz: '走之前数一数：目标格被对方几个子攻击？', he: 'Before moving, count: how many enemy pieces attack the target square?' },
@@ -136,8 +137,8 @@
       'missed-win': { zh: '本来大优，却走了一步让优势消失', en: 'was winning, but a move threw the advantage away', hz: '你本来是赢的局面。先找将军、吃子、威胁，有没有直接取胜的走法？', he: 'You were winning. Look for checks, captures, threats: is there a direct win?' },
       'positional/tactical': { zh: '一步战术或局面上的失误', en: 'a tactical or positional mistake', hz: '想想对方上一步的意图，再找将军、吃子、威胁。', he: 'Think about their last move’s idea, then checks, captures, threats.' },
     };
-    const NB = LESSONS['ev-notebook'];
-    window.EVAN_NOTEBOOK.forEach((q, k) => {
+    const NB = LESSONS[NBID];
+    NBDATA.forEach((q, k) => {
       const ty = TYPE[q.type] || TYPE['positional/tactical'];
       const side = q.fen.split(' ')[1] === 'w';
       const meta = `${q.date || ''} · ${q.tc} · ${q.opening || ''}`;

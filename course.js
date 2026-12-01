@@ -7,10 +7,13 @@
     { id: 'map', name: Z('思维导图', 'Mind map'), special: 'map' },
     { id: 'review', name: Z('复习', 'Review'), special: 'review' },
     { id: 'pregame', name: Z('赛前口诀', 'Pre-game'), special: 'pregame' },
-    {
+    ...(window.LESSONS['ev-report'] ? [{
       id: 'evan', name: Z('开局实战', 'Repertoire'),
-      chapters: [{ name: Z('卡塔兰、卡罗-康与实战专项', 'Catalan, Caro-Kann and practical topics'), topics: topics(['ev-catalan', 'ev-carokann', 'ev-time', 'ev-kan', 'ev-englund']) }],
-    },
+      chapters: [
+        { name: Z('卡塔兰、卡罗-康与实战专项', 'Catalan, Caro-Kann and practical topics'), topics: topics(['ev-time']) },
+        { name: Z('他的开局在“开局”标签', 'His openings are in the Openings tab'), topics: topics(['ev-catalan', 'ev-carokann']) },
+      ],
+    }] : []),
     {
       id: 'rules', name: Z('规则', 'Rules'),
       chapters: [{ name: Z('零基础：爸爸从这里开始', 'From zero (Dad starts here)'), topics: topics(['rules-pieces', 'rules-special', 'rules-end', 'notation']) }],
@@ -32,12 +35,14 @@
         { name: Z('开局原则', 'Opening principles'), topics: topics(['p-center', 'p-contest', 'p-develop', 'p-king', 'p-castle', 'p-tempo']) },
         { name: Z('中局原则（详细课在“战略”标签）', 'Middlegame principles (full lessons in Strategy)'), topics: topics(['st-center', 's-bishops', 'st-b-over-n', 'st-n-over-b', 'st-bishop-pair', 'st-opp-bishops', 's-files', 'st-files-attack', 's-pawns', 'st-passed-iqp', 'st-weak-squares', 'st-blockade']) },
         { name: Z('残局原则（详细课在“残局”标签）', 'Endgame principles (full lessons in Endgame)'), topics: topics(['e-active-king', 'e-passed', 'e-zugzwang', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'eg-rook-multi', 'eg-multi', 'eg-transition']) },
-        { name: Z('思考方法', 'How to think'), topics: topics(['p-think', 'p-count', 'p-trade', 'p-pressure']) },
+        { name: Z('思考方法', 'How to think'), topics: topics(['p-think', 'p-count', 'p-trade', 'p-pressure', 'ev-time']) },
       ],
     },
     {
       id: 'tactics', name: Z('战术谜题', 'Tactics'),
       chapters: [
+        { name: Z('跟棋理相关的谜题', 'Puzzles by principle'), topics: topics((window.PZ_LINK_IDS || {}).principles || []) },
+        { name: Z('按开局练', 'Puzzles by opening'), topics: topics((window.PZ_LINK_IDS || {}).openings || []) },
         { name: Z('先练最常见的失误', 'Most common mistakes first'), topics: topics(['pz-hanging', 'pz-defend', 'pz-mate', 'pz-endgame']) },
         { name: Z('基本战术', 'Core tactics'), topics: topics(['pz-fork', 'pz-pin', 'pz-skewer', 'pz-discovered', 'pz-double-check', 'pz-remove-defender', 'pz-deflection', 'pz-attraction', 'pz-xray', 'pz-interference', 'pz-clearance', 'pz-intermezzo', 'pz-quiet', 'pz-sacrifice']) },
         { name: Z('攻王与杀法', 'Attacking the king & mates'), topics: topics(['pz-f7', 'pz-exposed-king', 'pz-kingside', 'pz-queenside', 'pz-patterns', 'pz-patterns2']) },
