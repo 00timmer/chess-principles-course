@@ -710,6 +710,9 @@
     if (act === 'peek') { P.peek = !P.peek; return renderPanel(); }
     if (act === 'next') { newQuestion(P); return renderPanel(); }
     if (act === 'pzsol') return puzzleSolution(P);
+    if (act === 'pzretry') { const pz = P.tr.pz; newQuestion(P, pz, true); return renderPanel(); }
+    if (act === 'pzprev') { const pz = P.tr.prev.pop(); if (pz) { newQuestion(P, pz, true, true); return renderPanel(); } return; }
+    if (act && act.startsWith('pzv')) { const tr = P.tr, n = tr.line.length - 1; const v = { pzv0: 0, pzvb: tr.view - 1, pzvf: tr.view + 1, pzve: n }[act]; tr.view = Math.max(0, Math.min(n, v)); P.s = tr.line[tr.view].s; P.last = tr.line[tr.view].m; P.hint = null; return renderPanel(); }
     if (act === 'pzhint') { const tr = P.tr; if (tr.busy || tr.answered) return; const m = uciMove(P.s, tr.moves[tr.k]); tr.failed = true; P.hint = m ? { from: m.from, to: -1 } : null; return renderPanel(); }
     if (act === 'flipview') { P.flip = !P.flip; return renderPanel(); }
     if (act.startsWith('lvl')) { P.tr.level = +act.slice(3); newQuestion(P); return renderPanel(); }
@@ -872,10 +875,10 @@
     const path = []; for (let x = b; x !== -1; x = prev[x]) path.unshift(x);
     return path;
   }
-  function newQuestion(P) {
+  function newQuestion(P, pz, retry, back) {
     const tr = P.tr; tr.answered = false; tr.msg = null; tr.t0 = Date.now();
     P.xMarks = null; P.xArrows = null; P.s = E.parseFEN('8/8/8/8/8/8/8/8 w - - 0 1'); P.hidePieces = false;
-    if (tr.kind === 'puzzle') return newPuzzle(P);
+    if (tr.kind === 'puzzle') return newPuzzle(P, pz, retry, back);
     if (tr.kind === 'color') { tr.q = rnd(64); tr.hideBoard = true; }
     else if (tr.kind === 'square') { tr.q = rnd(64); tr.hideBoard = false; }
     else if (tr.kind === 'knight') {
@@ -960,13 +963,20 @@
   const themeName = (k) => (THEME[k] ? THEME[k][lang === 'zh' ? 0 : 1] : k);
   prog.pz = prog.pz || {}; prog.pzRating = prog.pzRating || 1600;
   const uciMove = (s, u) => E.legalMoves(s).find((m) => E.sqName(m.from) + E.sqName(m.to) === u.slice(0, 4) && (!m.promo || m.promo.toLowerCase() === (u[4] || 'q')));
-  function newPuzzle(P) {
+  function newPuzzle(P, again, retry, back) {
     const tr = P.tr, LP = window.LICHESS_PUZZLES || {};
+    tr.prev = tr.prev || [];
+    if (tr.pz && !retry) tr.prev.push(tr.pz);
+    tr.retry = !!retry;
+    if (again) return startPuzzle(P, again);
     const pool = [...new Set((P.b.themes || Object.keys(LP)).flatMap((k) => LP[k] || []))];
     if (!pool.length) { tr.msg = ['bad', 'puzzles.js missing']; return; }
     const fresh = pool.filter((p) => !(p[0] in prog.pz));
     const cand = (fresh.length ? fresh : pool).slice().sort((a, b) => Math.abs(a[3] - prog.pzRating) - Math.abs(b[3] - prog.pzRating));
-    const pz = cand[rnd(Math.min(8, cand.length))];
+    startPuzzle(P, cand[rnd(Math.min(8, cand.length))]);
+  }
+  function startPuzzle(P, pz) {
+    const tr = P.tr;
     tr.pz = pz; tr.moves = pz[2].split(' '); tr.k = 0; tr.answered = false; tr.msg = null; tr.hideBoard = false; tr.failed = false;
     P.s = E.parseFEN(pz[1]); P.last = null; P.hint = null; P.sel = -1; P.selMoves = []; P.xMarks = null; P.xArrows = null;
     tr.side = E.opp(P.s.turn); P.flip = tr.side === 'b'; tr.busy = true;
@@ -996,11 +1006,18 @@
     setTimeout(() => { if (st.P !== P) return; autoPlay(P); }, 450);
   }
   function finishPuzzle(P, clean) {
-    const tr = P.tr; tr.answered = true; tr.n++;
-    if (clean) { tr.right++; tr.streak++; tr.times.push(Date.now() - tr.t0); } else tr.streak = 0;
-    prog.pz[tr.pz[0]] = clean ? 1 : 0;
-    prog.pzRating = Math.max(1000, Math.min(2400, prog.pzRating + (clean ? 25 : -25)));
-    saveProg();
+    const tr = P.tr; tr.answered = true;
+    if (!tr.retry) {
+      tr.n++;
+      if (clean) { tr.right++; tr.streak++; tr.times.push(Date.now() - tr.t0); } else tr.streak = 0;
+      prog.pz[tr.pz[0]] = clean ? 1 : 0;
+      prog.pzRating = Math.max(1000, Math.min(2400, prog.pzRating + (clean ? 25 : -25)));
+      saveProg();
+    }
+    // 整条答案，供 ⏮ ◀ ▶ ⏭ 逐步回看
+    let s0 = E.parseFEN(tr.pz[1]); tr.line = [{ s: s0, m: null }];
+    for (const u of tr.moves) { const m = uciMove(s0, u); if (!m) break; s0 = E.makeMove(s0, m); tr.line.push({ s: s0, m }); }
+    tr.view = tr.line.length - 1;
     tr.msg = clean ? ['good', lang === 'zh' ? '🎉 解出来了！' : '🎉 Solved!'] : ['info', lang === 'zh' ? '这题有失误，答案已经走完。想一想：哪一步没想到？' : 'Solved with a slip; the solution is complete. Which move did you miss?'];
     renderPanel();
   }
@@ -1019,7 +1036,12 @@
     let h = `<div class="comment">${tr.answered ? '' : (tr.busy && tr.k === 0 ? (lang === 'zh' ? '对方先走一步…' : 'Opponent moves first…') : (lang === 'zh' ? `轮到你（${tr.side === 'w' ? '白' : '黑'}方）：找最好的一步。` : `Your move (${tr.side === 'w' ? 'White' : 'Black'}): find the best move.`))}`;
     h += `<div class="pzmeta">${lang === 'zh' ? '题目等级分' : 'Puzzle rating'} ${tr.pz[3]} · ${tr.answered ? tags.map((k) => `<span class="tag">${themeName(k)}</span>`).join('') : (lang === 'zh' ? '主题做完后显示' : 'themes shown after solving')} · <a href="https://lichess.org/training/${tr.pz[0]}" target="_blank" rel="noopener">lichess</a></div></div>`;
     if (tr.msg) h += `<div class="fb ${tr.msg[0]}">${tr.msg[1]}</div>`;
-    h += `<div class="btns">${tr.answered ? `<button class="pri" data-act="next">${t('next')}</button>` : `<button data-act="pzhint">${t('hint')}</button><button data-act="pzsol">${lang === 'zh' ? '看答案' : 'Show solution'}</button>`}</div>`;
+    if (tr.answered && tr.line) {
+      const n = tr.line.length - 1;
+      h += `<div class="btns"><button data-act="pzv0" title="${lang === 'zh' ? '回到开始' : 'Start'}">⏮</button><button data-act="pzvb" title="${lang === 'zh' ? '上一步' : 'Back'}">◀</button><span class="muted" style="align-self:center">${lang === 'zh' ? `第 ${tr.view} / ${n} 步` : `Move ${tr.view} / ${n}`}</span><button data-act="pzvf" title="${lang === 'zh' ? '下一步' : 'Forward'}">▶</button><button data-act="pzve" title="${lang === 'zh' ? '最后' : 'End'}">⏭</button></div>`;
+    }
+    if (tr.retry && !tr.answered) h += `<p class="muted">${lang === 'zh' ? '重做这道题（不计分）' : 'Retrying (not scored)'}</p>`;
+    h += `<div class="btns">${tr.answered ? `<button data-act="pzretry">↺ ${lang === 'zh' ? '再做一次' : 'Try again'}</button>${(tr.prev || []).length ? `<button data-act="pzprev">← ${lang === 'zh' ? '上一题' : 'Previous puzzle'}</button>` : ''}<button class="pri" data-act="next">${t('next')}</button>` : `<button data-act="pzhint">${t('hint')}</button><button data-act="pzsol">${lang === 'zh' ? '看答案' : 'Show solution'}</button>`}</div>`;
     h += `<p class="muted">${lang === 'zh' ? `你的谜题水平（本机估计）：${prog.pzRating} · 已做 ${Object.keys(prog.pz).length} 题` : `Your puzzle level (local estimate): ${prog.pzRating} · ${Object.keys(prog.pz).length} done`}</p>`;
     return h;
   }
