@@ -76,5 +76,6 @@ window.XREF = [
   ['eg-more-pawns', ['多一个兵'], ['extra pawn']],
   ['eg-protected', ['受保护的通路兵'], ['protected passed pawn']],
   ['p-castle', ['长易位还是短易位'], []],
+  ['o-french', ['法兰西防御', '法兰西前进变化'], ['French Defence', 'French Advance']],
   ['o-prepared', ['下得不舒服', '让他不舒服', '让对方不舒服'], ['make him uncomfortable']],
 ];

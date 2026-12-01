@@ -34,17 +34,17 @@
     ['ev-englund', ['op:Englund_Gambit'], Z('全部来自真实的恩格伦弃兵对局。', 'All from real Englund Gambit games.')],
     ['o-italian', ['op:Italian_Game'], Z('全部来自真实的意大利开局对局：f7、e 线、中心推进的战术。', 'All from real Italian games: f7, the e-file and central-break tactics.')],
     ['o-black-d4', ['op:Queens_Gambit_Declined', 'op:Slav_Defense', 'op:Kings_Indian_Defense'], Z('对 1.d4 的几种防御里的实战题。', 'Puzzles from defences against 1.d4.')],
+    ['o-french', ['op:French_Defense'], Z('全部来自真实的法兰西防御对局：兵链、…c5、…f6 突破里的战术。', 'All from real French games: tactics around the pawn chain and the …c5 / …f6 breaks.')],
     ['o-prepared', ['op:Catalan_Opening', 'op:Caro-Kann_Defense', 'quietMove'], Z('懂行的对手也会犯错：从你的开局里找战术机会。', 'Prepared opponents still err: find the tactics in your own openings.')],
   ];
   // 两个只按开局的谜题组（没有对应的开局课）
   const EXTRA = [
-    ['pzl-french', Z('谜题：法兰西防御', 'Puzzles: French Defence'), ['op:French_Defense'], Z('全部来自真实的法兰西防御对局：兵链、…c5、…f6 突破里的战术。', 'All from real French games: tactics around the pawn chain and the …c5 / …f6 breaks.')],
     ['pzl-london', Z('谜题：伦敦体系', 'Puzzles: London System'), ['op:London_System'], Z('全部来自真实的伦敦体系对局。', 'All from real London System games.')],
     ['pzl-slav', Z('谜题：斯拉夫防御', 'Puzzles: Slav Defence'), ['op:Slav_Defense'], Z('全部来自真实的斯拉夫对局。', 'All from real Slav games.')],
   ];
   const P = window.LICHESS_PUZZLES || {};
   const has = (themes) => !themes || themes.some((t) => (P[t] || []).length);
-  const OPEN = new Set(['ev-catalan', 'ev-carokann', 'ev-kan', 'ev-englund', 'o-italian', 'o-black-d4', 'o-prepared']);
+  const OPEN = new Set(['o-french', 'ev-catalan', 'ev-carokann', 'ev-kan', 'ev-englund', 'o-italian', 'o-black-d4', 'o-prepared']);
   const ids = { principles: [], openings: [] };
   const mk = (id, title, themes, note, parent) => {
     L[id] = {
