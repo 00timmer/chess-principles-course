@@ -346,7 +346,8 @@
     if (down) down.disabled = z === 1;
   };
   let zoom = store.get('mastery-zoom', 1); if (!ZOOMS.includes(zoom)) zoom = 1; applyZoom(zoom);
-  const stepZoom = (d) => { const k = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); zoom = ZOOMS[k]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (typeof setTopH === 'function') setTimeout(setTopH, 0); };
+  // 缩小（A−）以后重新载入一次页面（停在同一页），避免 iPad Safari 缩小后不重新画页面；放大直接生效
+  const stepZoom = (d) => { const k = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); if (ZOOMS[k] === zoom) return; zoom = ZOOMS[k]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (d < 0) setTimeout(() => location.reload(), 30); else if (typeof setTopH === 'function') setTimeout(setTopH, 0); };
   if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => stepZoom(1));
   if ($('#zoomOut')) $('#zoomOut').addEventListener('click', () => stepZoom(-1));
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
