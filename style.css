@@ -606,3 +606,6 @@ body.focus .layout { grid-template-columns: minmax(0, 1fr) auto; }
 .pgrow button.on { background: var(--accent-soft); border-color: var(--accent); }
 .pgrow button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 4px 10px; }
 .pclink { display: inline-block; border: 1px solid var(--accent); border-radius: 99px; padding: 0 8px; margin: 2px 2px; font-size: 13px; text-decoration: none; color: var(--accent); background: var(--paper); }
+/* 表格左边的标题列：不管屏幕多宽都可以换行，宽度跟着表格走（在窄面板里也不会挤进右边） */
+.tbl.why4 th { white-space: normal !important; width: 26%; min-width: 4.5em; max-width: 9.5em; overflow-wrap: anywhere; word-break: normal; }
+.tbl th { overflow-wrap: anywhere; }
