@@ -13,7 +13,7 @@
   /* ---------- 本机存储 ---------- */
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } if (k === 'mastery-profiles' && window.__cloudDirty) window.__cloudDirty(); },
   };
   /* ---------- 存档：像游戏一样，每个人一个存档，进度互不影响 ---------- */
   const profiles = store.get('mastery-profiles', null) || (() => {
@@ -28,7 +28,102 @@
   const profile = () => profiles.find((p) => p.id === profId);
   const PKEY = 'mastery-progress:' + profId;
   const prog = Object.assign({ solved: {}, visited: {}, fey: {}, cards: {}, collapsed: {} }, store.get(PKEY, {}));
-  const saveProg = () => { store.set(PKEY, prog); const p = profile(); if (p) { p.last = Date.now(); store.set('mastery-profiles', profiles); } };
+  const saveProg = () => { prog._rev = Date.now(); store.set(PKEY, prog); const p = profile(); if (p) { p.last = Date.now(); store.set('mastery-profiles', profiles); } };
+
+  /* ---------- 云端存档：在 claude.ai 里登录同一个账号的设备，看到同一份存档和进度 ----------
+   * 存在这个 artifact 的数据库里、这个账号自己的私人区域（data/users/<id>/），别人打开链接看不到。
+   * 每个存档一份文档（整个进度），再加一份 index（存档列表 + 删掉的存档）。
+   * 打开时：每个存档比较“最后修改时间”，新的那份赢；本机改了以后几秒钟上传一次。
+   * 公开版（GitHub）和没登录的设备没有数据库：照旧只存在本机。 */
+  const cloud = { db: null, uid: null, state: 'local', at: 0, t: 0, busy: false, again: false, pend: null, deleted: [] };
+  const isEmptyProg = (d) => !d || (!Object.keys(d.visited || {}).length && !Object.keys(d.srs || {}).length && !Object.keys(d.solved || {}).length);
+  const cloudDoc = (id) => cloud.db.doc(`data/users/${cloud.uid}/${id}`);
+  const metaOf = (x) => ({ id: x.id, name: x.name, learner: x.learner || '', created: x.created || 0, last: x.last || 0, askedWho: !!x.askedWho });
+  async function cloudPush() {
+    if (!cloud.db) return;
+    if (cloud.busy) { cloud.again = true; return; }
+    cloud.busy = true;
+    try {
+      // 先看云端的存档列表：别的设备新建的存档要留着，别的设备删掉的这里也删掉
+      const idx = await cloudDoc('index').get();
+      if (idx.exists) {
+        const D = new Set([...cloud.deleted, ...(idx.data().deleted || [])]); cloud.deleted = [...D];
+        for (const r of idx.data().profiles || []) if (!D.has(r.id) && !profiles.some((x) => x.id === r.id)) profiles.push({ ...r });
+        for (const x of profiles.slice()) if (D.has(x.id) && x.id !== profId) profiles.splice(profiles.indexOf(x), 1);
+        try { localStorage.setItem('mastery-profiles', JSON.stringify(profiles)); } catch (e) { /* ignore */ }
+      }
+      await cloudDoc('index').set({ profiles: profiles.map(metaOf), deleted: cloud.deleted.slice(-200), rev: Date.now() });
+      const cur = store.get(PKEY, {});
+      await cloudDoc(profId).set({ rev: cur._rev || 0, json: JSON.stringify(cur) });
+      cloud.state = 'ok'; cloud.at = Date.now();
+    } catch (err) { cloud.state = err && err.code === 'invalid_argument' ? 'toobig' : 'err'; }
+    cloud.busy = false; showCloud();
+    if (cloud.again) { cloud.again = false; window.__cloudDirty(); }
+  }
+  window.__cloudDirty = () => { if (!cloud.db) return; clearTimeout(cloud.t); cloud.t = setTimeout(cloudPush, 4000); };
+  function showCloud() { const el = document.getElementById('cloudSt'); if (el) el.innerHTML = cloudLine(); }
+  function cloudLine() {
+    const zh = lang === 'zh';
+    if (cloud.state === 'ok') return zh ? '☁️ 已同步：登录同一个 claude.ai 账号的设备都能看到这个存档' : '☁️ Synced: any device signed in to the same claude.ai account sees this save';
+    if (cloud.state === 'connecting') return zh ? '☁️ 正在同步…' : '☁️ Syncing…';
+    if (cloud.state === 'toobig') return zh ? '⚠️ 存档太大，云端同步失败（本机的进度还在）' : '⚠️ Save too large to sync (progress on this device is kept)';
+    if (cloud.state === 'err') return zh ? '⚠️ 暂时同步不了，稍后自动再试（本机的进度还在）' : '⚠️ Can’t sync right now; will retry (progress on this device is kept)';
+    return window.claude ? (zh ? '📱 只存在这台设备：在 claude.ai 登录（右上角 Sign in）以后，多台设备就能用同一个存档' : '📱 On this device only: sign in to claude.ai (top right) to share saves across devices') : '';
+  }
+  async function cloudStart() {
+    if (!window.claude || !window.claude.use) return;
+    let db = null, user = null;
+    try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (err) { return; }
+    const uid = user && await user.id();
+    if (!db || !uid) { showCloud(); return; }
+    cloud.db = db; cloud.uid = uid; cloud.state = 'connecting'; showCloud();
+    let changed = false;
+    try {
+      const idx = await cloudDoc('index').get();
+      const R = idx.exists ? (idx.data().profiles || []) : [], D = new Set(idx.exists ? (idx.data().deleted || []) : []);
+      cloud.deleted = [...D];
+      const merged = R.filter((r) => !D.has(r.id)).map((r) => ({ ...r }));
+      for (const l of profiles.slice()) {
+        if (D.has(l.id)) { changed = true; continue; }
+        const r = merged.find((x) => x.id === l.id), local = store.get('mastery-progress:' + l.id, {});
+        if (r && (r.created || 0) !== (l.created || 0)) {
+          // 两台设备各自建了同名编号的存档（比如都叫 p1）：本机这个是空的就不要了，否则换个编号保留
+          if (isEmptyProg(local)) { changed = true; continue; }
+          const nid = 'p' + (l.created || Date.now()); store.set('mastery-progress:' + nid, local); try { localStorage.removeItem('mastery-progress:' + l.id); } catch (e) { /* ignore */ }
+          if (profId === l.id) store.set('mastery-profile', nid);
+          merged.push({ ...l, id: nid }); changed = true; continue;
+        }
+        if (r) { if ((l.last || 0) > (r.last || 0)) Object.assign(r, metaOf(l)); else if (JSON.stringify(metaOf(r)) !== JSON.stringify(metaOf(l))) changed = true; continue; }
+        if (isEmptyProg(local) && merged.length && l.id === 'p1' && /^(存档|Save) 1$/.test(l.name)) { changed = true; continue; } // 新设备上自动建的空存档
+        merged.push(metaOf(l));
+      }
+      // 每个存档：云端更新就拿下来
+      for (const m of merged) {
+        const snap = await cloudDoc(m.id).get(); if (!snap.exists) continue;
+        const local = store.get('mastery-progress:' + m.id, null);
+        if (!local || (snap.data().rev || 0) > (local._rev || 0)) { try { store.set('mastery-progress:' + m.id, JSON.parse(snap.data().json)); if (m.id === profId) changed = true; } catch (e) { /* ignore */ } }
+      }
+      if (!merged.length) merged.push(...profiles.map(metaOf));
+      if (changed || merged.length !== profiles.length) {
+        store.set('mastery-profiles', merged);
+        const want = store.get('mastery-profile', profId);
+        if (!merged.some((p) => p.id === want)) store.set('mastery-profile', merged.slice().sort((a, b) => (b.last || 0) - (a.last || 0))[0].id);
+        // 只自动刷新一次，避免来回刷新
+        if (!sessionStorage.getItem('cloudReloaded')) { sessionStorage.setItem('cloudReloaded', '1'); location.reload(); return; }
+        profiles.splice(0, profiles.length, ...merged);
+      }
+      sessionStorage.removeItem('cloudReloaded');
+      cloud.state = 'ok'; cloud.at = Date.now(); showCloud();
+      await cloudPush();
+      // 别的设备改了这个存档：回到这个页面（切回来、解锁）时再拿新的，不打断正在做的事
+      cloudDoc(profId).onSnapshot((snap) => { if (snap.exists && !snap.metadata.hasPendingWrites && (snap.data().rev || 0) > (prog._rev || 0) + 1000) cloud.pend = snap.data(); }, () => {});
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !cloud.pend) return;
+        try { store.set(PKEY, JSON.parse(cloud.pend.json)); } catch (e) { return; }
+        cloud.pend = null; location.reload();
+      });
+    } catch (err) { cloud.state = 'err'; showCloud(); }
+  }
   // 同时开了两个标签页（或两个窗口）时：另一个页面保存了进度，这里马上同步，避免旧数据把新数据盖掉
   window.addEventListener('storage', (e) => {
     if (e.key === 'mastery-profile' && e.newValue && JSON.parse(e.newValue) !== profId) { location.reload(); return; }
@@ -1435,7 +1530,7 @@
   // 每页顶上：这是谁的存档、用谁的路线；新设备第一次打开（还没选人）就问“谁在学？”
   function whoBar() {
     const p = profile() || {}, who = learner(), name = (LEARNERS.find(([id]) => id === who) || [])[1];
-    let h = `<div class="who">${who ? '👦' : '💾'} ${ZL('存档', 'Save')}：<b>${esc(p.name || '')}</b>${who ? ZL(`（<b>${name}</b> 的学习路线）`, ` (<b>${name}</b>’s path)`) : ZL('（通用学习路线）', ' (general path)')} <a href="#saves">${ZL('换存档 / 新存档', 'Switch / new save')} →</a></div>`;
+    let h = `<div class="who">${who ? '👦' : '💾'} ${ZL('存档', 'Save')}：<b>${esc(p.name || '')}</b>${who ? ZL(`（<b>${name}</b> 的学习路线）`, ` (<b>${name}</b>’s path)`) : ZL('（通用学习路线）', ' (general path)')} <a href="#saves">${ZL('换存档 / 新存档', 'Switch / new save')} →</a><div class="muted cloudst" id="cloudSt">${cloudLine()}</div></div>`;
     if (!who && LEARNERS.length && !p.askedWho) h += `<div class="whoask"><b>${ZL('现在是谁在学？', 'Who is studying?')}</b> ${LEARNERS.map(([id, n]) => `<button class="pri" data-setwho="${id}">${esc(n)}</button>`).join(' ')} <button data-setwho="">${ZL('都不是（通用）', 'Neither (general)')}</button><div class="muted">${ZL('选了以后，今天的课、复习卡、错题本都只用他自己的。以后在“存档”里也能改。', 'After choosing, today’s lessons, review cards and notebook are all his own. You can change it later in Saves.')}</div></div>`;
     return h;
   }
@@ -1625,6 +1720,7 @@
     if (dl) {
       const p = profiles.find((x) => x.id === dl.dataset.svdel);
       if (!confirmTwice(dl, 'del-' + p.id)) return true;
+      cloud.deleted.push(p.id); if (cloud.db) cloudDoc(p.id).delete().catch(() => {});
       profiles.splice(profiles.indexOf(p), 1); store.set('mastery-profiles', profiles);
       try { localStorage.removeItem('mastery-progress:' + p.id); } catch (err) { /* ignore */ }
       renderSaves(); return true;
@@ -2690,4 +2786,5 @@
   /* ---------- 启动 ---------- */
   renderTabs();
   route();
+  cloudStart();
 })();
