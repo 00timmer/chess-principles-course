@@ -39,7 +39,11 @@
       id: 'tactics', name: Z('战术谜题', 'Tactics'),
       chapters: [
         { name: Z('先练最常见的失误', 'Most common mistakes first'), topics: topics(['pz-hanging', 'pz-defend', 'pz-mate', 'pz-endgame']) },
-        { name: Z('常见战术', 'Core tactics'), topics: topics(['pz-fork', 'pz-pin', 'pz-discovered', 'pz-patterns', 'pz-mix']) },
+        { name: Z('基本战术', 'Core tactics'), topics: topics(['pz-fork', 'pz-pin', 'pz-skewer', 'pz-discovered', 'pz-double-check', 'pz-remove-defender', 'pz-deflection', 'pz-attraction', 'pz-xray', 'pz-interference', 'pz-clearance', 'pz-intermezzo', 'pz-quiet', 'pz-sacrifice']) },
+        { name: Z('攻王与杀法', 'Attacking the king & mates'), topics: topics(['pz-f7', 'pz-exposed-king', 'pz-kingside', 'pz-queenside', 'pz-patterns', 'pz-patterns2']) },
+        { name: Z('残局谜题', 'Endgame puzzles'), topics: topics(['pz-pawn-end', 'pz-rook-end', 'pz-minor-end', 'pz-queen-end', 'pz-promotion', 'pz-zugzwang']) },
+        { name: Z('开局', 'Opening'), topics: topics(['pz-opening']) },
+        { name: Z('综合', 'Mixed'), topics: topics(['pz-mix']) },
       ],
     },
     {
@@ -100,7 +104,7 @@
       { name: Z('规则', 'Rules'), color: '#8a7f72', who: 'dad', children: ['rules-pieces', 'rules-special', 'rules-end', 'notation'] },
       { name: Z('开局原则', 'Opening principles'), color: '#c0622f', children: ['p-center*', 'p-contest*', 'p-develop*', 'p-king*', 'p-castle*', 'p-tempo*'] },
       { name: Z('思考方法', 'How to think'), color: '#b8892a', children: ['p-think*', 'p-count*', 'p-trade*', 'p-pressure'] },
-      { name: Z('战术谜题', 'Tactics'), color: '#a5522c', children: ['pz-hanging*', 'pz-defend*', 'pz-mate*', 'pz-endgame*', 'pz-fork', 'pz-pin', 'pz-discovered', 'pz-patterns', 'pz-mix'] },
+      { name: Z('战术谜题', 'Tactics'), color: '#a5522c', children: ['pz-hanging*', 'pz-defend*', 'pz-mate*', 'pz-endgame*', 'pz-fork', 'pz-pin', 'pz-skewer', 'pz-discovered', 'pz-double-check', 'pz-remove-defender', 'pz-deflection', 'pz-attraction', 'pz-xray', 'pz-interference', 'pz-clearance', 'pz-intermezzo', 'pz-quiet', 'pz-sacrifice', 'pz-f7', 'pz-exposed-king', 'pz-kingside', 'pz-queenside', 'pz-patterns', 'pz-patterns2', 'pz-pawn-end', 'pz-rook-end', 'pz-minor-end', 'pz-queen-end', 'pz-promotion', 'pz-zugzwang', 'pz-opening', 'pz-mix'] },
       { name: Z('开局实战', 'Openings'), color: '#4f8a3c', children: ['o-italian', 'o-black-e4', 'o-black-d4'] },
       { name: Z('中局战略', 'Strategy'), color: '#2f7a8a', children: ['s-bishops', 'st-opp-bishops', 'st-blockade', 'st-b-over-n', 'st-n-over-b', 'st-bishop-pair', 'st-long-diag', 's-files', 'st-files-attack', 'st-weak-squares', 'st-weak-complex', 's-pawns', 'st-passed-iqp', 'st-center*'] },
       { name: Z('残局', 'Endgame'), color: '#3f5fa8', children: ['e-active-king*', 'e-passed', 'e-zugzwang', 'e-opposition*', 'e-keysquares*', 'e-square*', 'eg-three-rules', 'eg-more-pawns', 'e-rookpawn', 'eg-shoulder', 'eg-triangle*', 'eg-reserve', 'eg-distant-opp', 'e-outside', 'eg-protected', 'eg-breakthrough*', 'eg-n-vs-p', 'eg-b-vs-p', 'eg-r-vs-p*', 'eg-q-vs-p', 'eg-lucena*', 'eg-philidor*', 'eg-rook-active*', 'eg-rook-multi', 'eg-knight', 'eg-bishop-same', 'eg-bishop-opp', 'eg-n-vs-b', 'eg-queen', 'eg-basic-mates*', 'eg-r-vs-minor', 'eg-multi', 'eg-transition'] },

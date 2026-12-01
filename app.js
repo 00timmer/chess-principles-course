@@ -958,6 +958,12 @@
     smotheredMate: ['闷杀', 'Smothered mate'], anastasiaMate: ['阿纳斯塔西亚杀', 'Anastasia’s mate'], arabianMate: ['阿拉伯杀', 'Arabian mate'], bodenMate: ['波登杀', 'Boden’s mate'],
     kingsideAttack: ['王翼进攻', 'Kingside attack'], opening: ['开局', 'Opening'], pawnEndgame: ['兵残局', 'Pawn endgame'], rookEndgame: ['车残局', 'Rook endgame'],
     zugzwang: ['楚茨文克', 'Zugzwang'], promotion: ['升变', 'Promotion'], middlegame: ['中局', 'Middlegame'], endgame: ['残局', 'Endgame'], short: ['短', 'Short'], long: ['长', 'Long'],
+    capturingDefender: ['消除保护', 'Remove the defender'], xRayAttack: ['X 光', 'X-ray'], interference: ['拦截', 'Interference'], clearance: ['腾挪', 'Clearance'],
+    attackingF2F7: ['攻击 f7/f2', 'Attacking f7/f2'], exposedKing: ['暴露的王', 'Exposed king'], hookMate: ['钩子杀', 'Hook mate'], dovetailMate: ['燕尾杀', 'Dovetail mate'],
+    doubleBishopMate: ['双象杀', 'Two-bishop mate'], advancedPawn: ['推进的兵', 'Advanced pawn'], bishopEndgame: ['象残局', 'Bishop endgame'], knightEndgame: ['马残局', 'Knight endgame'],
+    queenEndgame: ['后残局', 'Queen endgame'], queenRookEndgame: ['后车残局', 'Queen & rook endgame'], underPromotion: ['底升变', 'Underpromotion'], enPassant: ['吃过路兵', 'En passant'],
+    queensideAttack: ['后翼进攻', 'Queenside attack'], mateIn4: ['四步杀', 'Mate in 4'], mateIn5: ['五步杀', 'Mate in 5'], oneMove: ['一步', 'One move'], veryLong: ['很长', 'Very long'],
+    castling: ['易位', 'Castling'], hangingPieces: ['没保护的子', 'Hanging piece'], doubleCheckmate: ['双将杀', 'Double checkmate'],
     crushing: ['大优', 'Crushing'], advantage: ['优势', 'Advantage'], mate: ['将杀', 'Mate'], sacrifice: ['弃子', 'Sacrifice'], equality: ['扳平', 'Equality'], master: ['大师对局', 'Master game'],
   };
   const themeName = (k) => (THEME[k] ? THEME[k][lang === 'zh' ? 0 : 1] : k);
