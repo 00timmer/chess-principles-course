@@ -665,3 +665,6 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 .whoask { margin: 10px 0 14px; padding: 12px 14px; border: 2px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
 .whoask button { margin: 6px 6px 0 0; }
 .whoask .muted { margin-top: 6px; }
+/* 回到看过一半的课：底部提示“接着上次看到的地方” */
+.resume { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; background: var(--ink, #2b2b2b); color: #fff; padding: 8px 14px; border-radius: 99px; font-size: 0.875rem; box-shadow: 0 4px 14px rgba(0,0,0,.2); white-space: nowrap; }
+.resume button { margin-left: 8px; border: 0; border-radius: 99px; padding: 2px 10px; background: #fff; color: #2b2b2b; }

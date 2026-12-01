@@ -257,7 +257,8 @@
     hidePanel();
     if (id === 'today') renderToday(); else if (id === 'library') renderLibrary(); else if (id === 'saves') renderSaves(); else if (id === 'log') renderDad(); else if (id === 'board') renderBoardPage(); else if (id === 'masters') renderMasters(); else if (id === 'map') renderMap(); else if (id === 'pregame') renderPregame(); else if (id === 'think') renderThink(); else if (id === 'postgame') renderPostgame(); else renderReview();
     if (st.fromToday) todayBar();
-    window.scrollTo({ top: 0 });
+    // 返回（手势或按钮）到今天、复习、资料库这些页：停在刚才滑到的地方
+    window.scrollTo({ top: (st.specY || {})[id] || 0 });
   }
 
   function go(lid, push = true) {
@@ -275,10 +276,22 @@
     if (push) setHash(lid);
     renderTabs(); renderNav(); renderLesson();
     const first = LESSONS[lid].blocks.findIndex((b) => ['board', 'quiz', 'practice', 'trainer'].includes(b.t) || (b.t === 'choice' && b.fen));
-    activate(first, false);
+    const at = (prog.pos || {})[lid];
+    activate(at && LESSONS[lid].blocks[at.i] ? at.i : first, false);
     if (st.focus) focusBar();
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: at ? at.y : 0 });
+    if (at && at.y > 200) resumeNote();
   }
+  // 记住每一课看到哪里：当前那一块 + 滑到的位置（存在存档里，关掉再开也在）
+  prog.pos = prog.pos || {};
+  let posT = 0;
+  window.addEventListener('scroll', () => { if (!st.lesson && st.section) (st.specY = st.specY || {})[st.section] = Math.round(window.scrollY); if (st.lesson) { clearTimeout(posT); posT = setTimeout(() => { prog.pos[st.lesson] = { i: st.active, y: Math.round(window.scrollY) }; saveProg(); }, 400); } }, { passive: true });
+  function resumeNote() {
+    const n = document.createElement('div'); n.className = 'resume';
+    n.innerHTML = `${ZL('↩ 接着上次看到的地方', '↩ Picking up where you left off')} <button data-resumetop="1">${ZL('从头看', 'From the top')}</button>`;
+    document.body.appendChild(n); setTimeout(() => n.remove(), 5000);
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-resumetop]')) { window.scrollTo({ top: 0 }); e.target.closest('.resume').remove(); } });
   // 从“今天”打开的页面：顶上加一条“回到今天”，标签停在“今天”
   // 顶栏的高度（手机上会换行，高度不一样），让“回到今天”那一条贴在顶栏下面
   const setTopH = () => { const t = document.querySelector('.top'); if (t) document.documentElement.style.setProperty('--topH', t.offsetHeight + 'px'); };
@@ -2173,7 +2186,7 @@
   }
 
   function activate(i, scroll) {
-    st.active = i;
+    st.active = i; if (st.lesson && prog.pos) { prog.pos[st.lesson] = { i, y: Math.round(window.scrollY) }; }
     document.querySelectorAll('.card').forEach((c) => c.classList.toggle('on', +c.dataset.card === i));
     const b = i >= 0 && st.lesson ? LESSONS[st.lesson].blocks[i] : null;
     if (!b) { st.P = null; hidePanel(); return; }
