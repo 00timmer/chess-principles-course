@@ -339,7 +339,8 @@
   // 字号：在 claude.ai 里双指缩放只能放大外面的页面，这里直接把字放大并重新排版，往下滑就能看到全部
   const ZOOMS = [1, 1.15, 1.3, 1.5, 0.85];
   const baseFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  const applyZoom = (z) => { document.documentElement.style.fontSize = z === 1 ? '' : (baseFont * z) + 'px'; document.documentElement.style.setProperty('--zoom', z); $('#zoomBtn') && ($('#zoomBtn').textContent = z === 1 ? 'Aa' : `Aa ${Math.round(z * 100)}%`); };
+  // 用 CSS zoom 放大内容区（iPad 上改根字号不一定生效，zoom 一定生效，并且会重新排版）
+  const applyZoom = (z) => { document.documentElement.style.setProperty('--zoom', z); $('#zoomBtn') && ($('#zoomBtn').textContent = z === 1 ? 'Aa' : `Aa ${Math.round(z * 100)}%`); };
   let zoom = store.get('mastery-zoom', 1); if (!ZOOMS.includes(zoom)) zoom = 1; applyZoom(zoom);
   if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => { zoom = ZOOMS[(ZOOMS.indexOf(zoom) + 1) % ZOOMS.length]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (typeof setTopH === 'function') setTimeout(setTopH, 0); });
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });

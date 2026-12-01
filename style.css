@@ -230,7 +230,7 @@ body.wide .menu-btn { visibility: hidden; }
 .rtabs { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
 .rtabs button { border: 1px solid var(--line); background: var(--bg); border-radius: 99px; padding: 6px 16px; color: var(--muted); }
 .rtabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.mini-wrap { --sz: min(calc(100vw - 92px), calc(360px * var(--zoom, 1))); width: var(--sz); height: var(--sz); border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.15); margin: 4px 0 14px; }
+.mini-wrap { --sz: min(calc(100cqw - 64px), 360px); width: var(--sz); height: var(--sz); border-radius: 6px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.15); margin: 4px 0 14px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 8px 0 24px; max-width: 760px; }
 .tile { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
 .tile b { display: block; font-size: 1.625rem; line-height: 1.2; color: var(--ink); }
@@ -450,7 +450,7 @@ a.xref:hover { text-decoration-style: solid; background: var(--accent-soft); bor
 .th-clock.warn { color: #c47f00; }
 .th-clock.over { color: var(--red); }
 .th-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }
-.th-grid .mini-wrap { --sz: min(calc(100vw - 92px), calc(400px * var(--zoom, 1))); margin-top: 0; }
+.th-grid .mini-wrap { --sz: min(calc(100cqw - 48px), 400px); margin-top: 0; }
 .th-h { font-size: 0.8125rem; font-weight: 700; color: var(--muted); margin: 10px 0 6px; }
 .th-now { background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; font-size: 0.9375rem; min-height: 1.4em; }
 .th-steps, .th-waste { display: grid; gap: 6px; }
@@ -585,7 +585,7 @@ textarea[readonly] { background: var(--bg) !important; color: var(--muted) !impo
 .tbl.pgflow { margin-top: 8px; font-size: 0.875rem; } .tbl.pgflow td { vertical-align: top; }
 .dadchk .dq { margin-top: 8px; font-size: 0.875rem; font-weight: 600; } .dadchk .chk { display: block; font-size: 0.875rem; margin: 3px 0; }
 .pgfirst { border-color: var(--accent); } .pgfirst ol { margin: 4px 0; padding-left: 20px; font-size: 0.8125rem; }
-.bigboard .mini-wrap { --sz: min(calc(100vw - 64px), calc(460px * var(--zoom, 1))); }
+.bigboard .mini-wrap { --sz: min(calc(100cqw - 48px), 460px); }
 .pal { display: grid; grid-template-columns: repeat(7, 44px); gap: 4px; margin: 6px 0; }
 .pal button { height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--light); padding: 0; font-size: 1.625rem; display: grid; place-items: center; }
 .pal button.on { box-shadow: 0 0 0 3px var(--accent); }
@@ -633,3 +633,11 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 
 /* 字号放大时，棋盘也跟着放大一点（不超过屏幕宽） */
 :root { --zoom: 1; }
+
+/* 字号按钮（Aa）：把内容区整体放大/缩小并重新排版；顶栏不变 */
+.lesson { container-type: inline-size; zoom: var(--zoom, 1); }
+.nav, .bp-title, .bp-body { zoom: var(--zoom, 1); }
+.focusbar { top: calc((env(safe-area-inset-top, 0px) + var(--topH, 56px)) / var(--zoom, 1)); }
+/* 棋盘面板被放进课文里的时候（窄屏），已经跟着课文一起放大了，不要再放大一次 */
+.lesson .board-panel { --sz: min(calc(100cqw - 24px), 520px); }
+.lesson .bp-title, .lesson .bp-body { zoom: 1; }
