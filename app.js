@@ -17,6 +17,11 @@
   };
   const prog = Object.assign({ solved: {}, visited: {}, fey: {}, cards: {}, collapsed: {} }, store.get('mastery-progress', {}));
   const saveProg = () => store.set('mastery-progress', prog);
+  // 同时开了两个标签页（或两个窗口）时：另一个页面保存了进度，这里马上同步，避免旧数据把新数据盖掉
+  window.addEventListener('storage', (e) => {
+    if (e.key !== 'mastery-progress' || !e.newValue) return;
+    try { const fresh = JSON.parse(e.newValue); for (const k of Object.keys(prog)) if (!(k in fresh)) delete prog[k]; Object.assign(prog, fresh); } catch (err) { /* ignore */ }
+  });
 
   /* ---------- 语言 ---------- */
   let lang = store.get('mastery-lang', 'zh');
@@ -128,7 +133,7 @@
   }
 
   /* ---------- 错题本：把分析出的局面变成测验 ---------- */
-  for (const [NBDATA, NBID] of [[window.EVAN_NOTEBOOK, 'ev-notebook'], [window.ELVIN_NOTEBOOK, 'el-notebook']]) {
+  for (const [NBDATA, NBID] of [[window.EVAN_NOTEBOOK, 'ev-notebook'], [window.ELVIN_NOTEBOOK, 'el-notebook'], [window.EVAN_OTB_NOTEBOOK, 'ev-otb-notebook']]) {
     if (!NBDATA || !LESSONS[NBID]) continue;
     const TYPE = {
       'left-piece-hanging': { zh: '有一个子原来就被攻击，却没处理（漏看了对方的威胁）', en: 'a piece was already attacked and was left hanging (missed threat)', hz: '先看看：对方上一步在攻击你的哪个子？', he: 'First: which of your pieces did their last move attack?' },
@@ -201,6 +206,8 @@
     const h = decodeURIComponent(location.hash.slice(1));
     if (h === 'review') return showSpecial('review');
     if (h === 'pregame') return showSpecial('pregame');
+    if (h === 'think') return showSpecial('think');
+    if (h === 'postgame') return showSpecial('postgame');
     if (LESSONS[h]) return go(h, false);
     const m = h.match(/^(.+)@(\d+)$/); if (m && LESSONS[m[1]]) return goPk(m[1], +m[2], false);
     return showSpecial('map');
@@ -213,9 +220,10 @@
     document.body.classList.add('wide');
     if (id === 'map') { if (location.hash) history.pushState(null, '', location.pathname + location.search); }
     else setHash(id);
-    renderTabs(); $('#nav').innerHTML = '';
+    document.body.classList.remove('nav-open');
+    renderTabs(); renderNav();
     hidePanel();
-    if (id === 'map') renderMap(); else if (id === 'pregame') renderPregame(); else renderReview();
+    if (id === 'map') renderMap(); else if (id === 'pregame') renderPregame(); else if (id === 'think') renderThink(); else if (id === 'postgame') renderPostgame(); else renderReview();
     window.scrollTo({ top: 0 });
   }
 
@@ -244,7 +252,7 @@
   function renderTabs() {
     $('#tabs').innerHTML = SECTIONS.map((S) => {
       let badge = '';
-      if (S.id === 'review') { const n = dueCards().length; if (n) badge = `<span class="badge">${n}</span>`; }
+      if (S.id === 'review') { const n = todayCount(); if (n) badge = `<span class="badge">${n}</span>`; }
       return `<button data-sec="${S.id}" class="${S.id === st.section ? 'on' : ''}">${T(S.name)}${badge}</button>`;
     }).join('');
     $('#langBtn').textContent = lang === 'zh' ? 'EN' : '中文';
@@ -275,8 +283,8 @@
   /* ---------- 左侧目录 ---------- */
   function renderNav() {
     const S = SECTIONS.find((x) => x.id === st.section);
-    if (!S || !S.chapters) { $('#nav').innerHTML = ''; return; }
-    let h = `<div class="chap sec">${T(S.name)}</div>`;
+    if (!S || !S.chapters) { $('#nav').innerHTML = quickNav(); return; }
+    let h = quickNav() + `<div class="chap sec">${T(S.name)}</div>`;
     if (S.book) h += `<div class="bookname">${T(S.book)}</div>`;
     h += `<div class="legend">${lang === 'zh' ? '<span>空白 没看过</span><span>○ 看过</span><span>✓ 练习全做对</span><span>★ 讲给爸爸听懂了</span>' : '<span>blank = not opened</span><span>○ opened</span><span>✓ all exercises solved</span><span>★ explained to Dad</span>'}</div>`;
     for (const c of S.chapters) {
@@ -299,7 +307,29 @@
     }
     $('#nav').innerHTML = h;
   }
+  // 目录最上面的快捷入口：思维导图、复习、赛前口诀（每张口诀卡都能直接跳过去）
+  function quickNav() {
+    const n = todayCount(), on = (id) => (!st.lesson && st.section === id ? 'on' : '');
+    let h = `<div class="chap">${lang === 'zh' ? '快捷入口' : 'Shortcuts'}</div><div class="quick">`;
+    h += `<a href="#map" class="${on('map')}"><span class="st">🗺</span>${lang === 'zh' ? '思维导图' : 'Mind map'}</a>`;
+    h += `<a href="#review" class="${on('review')}"><span class="st">🔁</span>${lang === 'zh' ? '复习' : 'Review'}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
+    h += `<a href="#think" class="${on('think')}"><span class="st">⏱</span>${lang === 'zh' ? '出声思考（限时练习）' : 'Think-aloud drill'}</a>`;
+    h += `<a href="#postgame" class="${on('postgame')}"><span class="st">✍</span>${lang === 'zh' ? '赛后复盘' : 'Post-game review'}</a>`;
+    h += `<a href="#pregame" class="${on('pregame')}"><span class="st">📣</span>${lang === 'zh' ? '赛前口诀' : 'Pre-game rhymes'}</a>`;
+    (window.PREGAME || []).forEach((c, i) => { h += `<a href="#pregame" data-pg="${i}" class="pk">${c.icon} ${esc(T(c.title))}</a>`; });
+    return h + '</div>';
+  }
   $('#nav').addEventListener('click', (e) => {
+    const pg = e.target.closest('a[data-pg]');
+    if (pg) {
+      e.preventDefault();
+      if (st.lesson || st.section !== 'pregame') showSpecial('pregame');
+      document.body.classList.remove('nav-open');
+      const card = document.querySelector(`[data-pgcard="${pg.dataset.pg}"]`);
+      if (card) setTimeout(() => { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 2600); }, 60);
+      return;
+    }
+    if (e.target.closest('.quick a')) document.body.classList.remove('nav-open');
     const a = e.target.closest('a[data-l]'); if (!a) return;
     e.preventDefault();
     if (a.dataset.pk !== undefined) return goPk(a.dataset.l, +a.dataset.pk);
@@ -314,7 +344,7 @@
     const mastered = all.filter((x) => lessonState(x.id) === 'mastered').length;
     const next = all.find((x) => x.must && lessonState(x.id) !== 'mastered' && MINDMAP.children.find((b) => mapLeaves(b).some((y) => y.id === x.id)).who !== 'dad')
       || all.find((x) => lessonState(x.id) !== 'mastered');
-    const due = dueCards().length;
+    const due = todayCount();
     let h = `<h1>${t('mapTitle')}</h1><p>${t('mapIntro')} <span class="lg"><i class="dot s0"></i>${t('lg0')}</span> <span class="lg"><i class="dot s1"></i>${t('lg1')}</span> <span class="lg"><i class="dot s2"></i>${t('lg2')}</span></p>`;
     h += `<div class="mapbar"><span>${t('mapStats', studied, mastered, all.length)}</span>`;
     if (next) h += `<button class="pri" data-go="${next.id}">${t('mapNext')} ${esc(nodeName(next.id))} →</button>`;
@@ -357,6 +387,22 @@
     const P = window.PREGAME || [];
     let h = `<h1>${lang === 'zh' ? '赛前口诀：下棋前 1 分钟' : 'Pre-game: one minute before you play'}</h1>`;
     h += `<p>${lang === 'zh' ? '每次下棋前，把这些口诀念一遍（最好念出声）。想考自己，就打开“考考自己”：只显示第一句，先背出后面的，再点开看对不对。' : 'Before every game, read these aloud. To test yourself, turn on Quiz mode: only the first line shows; recite the rest, then tap to check.'}</p>`;
+    // 什么时候用哪一个：比赛中不是把口诀一个个过一遍，而是“看到某个情况，才想起那一句”
+    const TRIG = [
+      ['每一步（几秒钟）', 'Every move (a few seconds)', [0]],
+      ['关键时刻（对方威胁、要换子、要突破、局面复杂）', 'Critical moments (a threat, a trade, a break, a complex position)', [1]],
+      ['棋盘上能吃子', 'A capture is possible', [7]],
+      ['能换子', 'A trade is possible', [6]],
+      ['前 10–12 步', 'Moves 1–12', [2, 3, 10, 11]],
+      ['第 20 步、第 30 步看钟', 'Clock checks at moves 20 and 30', [4]],
+      ['已经领先', 'You are ahead', [5]],
+      ['后换掉了 / 子很少了', 'Queens off / few pieces left', [9]],
+      ['对方王不安全、子没保护', 'His king is weak or pieces are loose', [8]],
+      ['下完以后（再去“赛后复盘”填表）', 'After the game (then fill in “Post-game review”)', [12]],
+    ];
+    const pgName = (i) => (P[i] ? `<a href="#pregame" data-pgjump="${i}">${P[i].icon} ${esc(T(P[i].title))}</a>` : '');
+    h += `<div class="box key">${lang === 'zh' ? '<b>比赛中不是把这些口诀一个个过一遍。</b>每一步只做“每步三问”（几秒钟）；其他口诀都有自己的<b>触发时刻</b>：看到那个情况，才想起那一句。平时多念、多复习，到比赛时就会“看到就想起来”，不用去找。' : '<b>Don’t run through every rhyme during a game.</b> Every move gets only the three questions (a few seconds); each other rhyme has its own <b>trigger</b>: you recall that one line only when the situation appears. Recite and review them often so they pop up by themselves in games.'}</div>`;
+    h += `<table class="tbl trig"><tr><th>${lang === 'zh' ? '什么时候' : 'When'}</th><th>${lang === 'zh' ? '想起哪一个' : 'Recall'}</th></tr>${TRIG.map(([z, e, ids]) => `<tr><td>${lang === 'zh' ? z : e}</td><td>${ids.map(pgName).join(' · ')}</td></tr>`).join('')}</table>`;
     h += `<div class="mapbar"><span></span><button class="${st.quizMode ? 'pri' : ''}" data-pgquiz="1">${st.quizMode ? (lang === 'zh' ? '✓ 考考自己（已打开）' : '✓ Quiz mode (on)') : (lang === 'zh' ? '考考自己' : 'Quiz mode')}</button></div>`;
     h += '<div class="pg-grid">';
     P.forEach((c, i) => {
@@ -368,41 +414,722 @@
     $('#lesson').innerHTML = h;
   }
 
-  /* ---------- 复习（间隔重复） ---------- */
-  function allCards() {
-    const out = [];
-    for (const lid of order) {
-      if (!prog.visited[lid]) continue;
-      (LESSONS[lid].cards || []).forEach((c, k) => out.push({ key: `${lid}#${k}`, lid, q: c[0], a: c[1] }));
+  /* ---------- 复习（遗忘曲线 · 间隔重复，见 srs.js） ---------- */
+  const SRS = window.SRS;
+  const ZL = (zh, en) => (lang === 'zh' ? zh : en);
+  const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+  const NO_REVIEW = new Set(['rules-pieces', 'rules-special', 'rules-end', 'notation']);
+  prog.srs = prog.srs || {}; prog.revlog = prog.revlog || {};
+  prog.revCfg = Object.assign({ newPerDay: 8 }, prog.revCfg || {});
+  // 旧版复习卡（只有间隔天数）搬到新格式，进度不丢
+  for (const [k, c] of Object.entries(prog.cards || {})) {
+    if (!c || !c.due || prog.srs['qa:' + k]) continue;
+    const ivl = Math.max(1, c.ivl || 1);
+    prog.srs['qa:' + k] = { S: ivl, D: 5, reps: 1, lapses: 0, last: c.due - ivl * DAY, ivl, due: SRS.dayNum(c.due) };
+  }
+
+  const KIND = {
+    pr: { icon: '📜', zh: '棋理卡', en: 'Principle card' },
+    pos: { icon: '🔍', zh: '认局面', en: 'Spot the principle' },
+    ch: { icon: '❓', zh: '选择题', en: 'Multiple choice' },
+    mv: { icon: '♟', zh: '走一步', en: 'Find the move' },
+    nb: { icon: '📕', zh: '错题本', en: 'Mistake notebook' },
+    qa: { icon: '💬', zh: '为什么卡', en: 'Why card' },
+    own: { icon: '📝', zh: '我复盘过的局面', en: 'My reviewed position' },
+  };
+  const GL = { zh: ['', '忘了', '模糊', '记得', '很熟'], en: ['', 'Forgot', 'Shaky', 'Got it', 'Easy'] };
+  const LV = { zh: ['新卡', '学习中', '熟悉', '记牢了'], en: ['New', 'Learning', 'Familiar', 'Solid'] };
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const fmtIvl = (d) => (lang === 'zh' ? (d < 30 ? `${d} 天` : d < 365 ? `${Math.round(d / 30)} 个月` : '1 年') : (d < 30 ? `${d}d` : d < 365 ? `${Math.round(d / 30)}mo` : '1y'));
+  const pct = (x) => `${Math.round(x * 100)}%`;
+
+  let CARDS = null, PR_ALL = null;
+  function cards() {
+    if (CARDS) return CARDS;
+    const out = [], PR = window.PRINCIPLES || {};
+    PR_ALL = [];
+    const byLink = {};
+    for (const cat of Object.keys(PR)) {
+      const PL = LESSONS['pr-' + cat]; if (!PL) continue;
+      PR[cat].forEach((p, k) => {
+        const i = PL.blocks.findIndex((b) => b.pk === k);
+        if (i < 0) return;
+        const pr = { cat, k, p };
+        PR_ALL.push(pr);
+        if (p.link && LESSONS[p.link]) (byLink[p.link] = byLink[p.link] || []).push(pr);
+        out.push({ key: `pr:${cat}@${k}`, kind: 'pr', grp: cat, lid: 'pr-' + cat, pk: k, p, back: PL.blocks[i + 1] && PL.blocks[i + 1].html, unlock: ['pr-' + cat, p.link] });
+      });
     }
+    for (const [lid, prs] of Object.entries(byLink)) {
+      if (NO_REVIEW.has(lid)) continue;
+      LESSONS[lid].blocks.forEach((b, i) => {
+        // 只有一两个子的教学示意图不适合“认局面”，至少要 5 个子
+        if (b.t === 'board' && !b.free && (b.fen || E.START).split(' ')[0].replace(/[^a-zA-Z]/g, '').length >= 5) out.push({ key: `pos:${lid}#${i}`, kind: 'pos', grp: prs[0].cat, lid, b, prs, unlock: [lid] });
+      });
+    }
+    const lids = [...order, ...Object.keys(LESSONS).filter((l) => !order.includes(l))];
+    for (const lid of lids) {
+      if (NO_REVIEW.has(lid) || /^pr-/.test(lid)) continue;
+      const nb = /notebook$/.test(lid);
+      LESSONS[lid].blocks.forEach((b, i) => {
+        if (b.t === 'choice') out.push({ key: `ch:${lid}#${i}`, kind: 'ch', grp: 'ch', lid, b, unlock: [lid] });
+        if (b.t === 'quiz' && b.fen && (Array.isArray(b.answers) || b.answers === 'mate')) {
+          out.push(nb ? { key: `nb:${lid}:${b.fen}`, kind: 'nb', grp: lid, lid, b, unlock: [lid] } : { key: `mv:${lid}#${i}`, kind: 'mv', grp: 'mv', lid, b, unlock: [lid] });
+        }
+      });
+      (LESSONS[lid].cards || []).forEach((c, k) => out.push({ key: `qa:${lid}#${k}`, kind: 'qa', grp: 'qa', lid, q: c[0], a: c[1], unlock: [lid] }));
+    }
+    // 自己复盘过的关键局面（贴了 FEN 和引擎好棋的）
+    for (const r of prog.reviews || []) (r.moments || []).forEach((m, i) => {
+      if (!m.fen || !m.best) return;
+      try { E.parseFEN(m.fen); } catch (err) { return; }
+      const answers = m.best.split(/[,，、\s]+/).filter(Boolean);
+      out.push({ key: `own:${r.id}:${i}`, kind: 'own', grp: 'own', lid: 'postgame', unlock: [], b: { fen: m.fen, answers, title: { zh: `${r.date} ${r.event || ''} 第 ${m.move || '?'} 步`, en: `${r.date} ${r.event || ''} move ${m.move || '?'}` }, prompt: { zh: `你复盘过的局面（${r.date} ${esc(r.event || '')}，第 ${esc(m.move || '?')} 步）。当时你想：${esc(m.mine || '…')}<br>现在怎么走？`, en: `A position you reviewed (${r.date} ${esc(r.event || '')}, move ${esc(m.move || '?')}). Back then you thought: ${esc(m.mine || '…')}<br>What now?` }, ok: { zh: esc(m.engine || ''), en: esc(m.engine || '') } } });
+    });
+    return (CARDS = out);
+  }
+  const unlocked = (c) => c.kind === 'own' || !!prog.srs[c.key] || c.unlock.some((l) => l && prog.visited[l]);
+  const todayLog = () => prog.revlog[SRS.dayNum(Date.now())] || { n: 0, ok: 0, nw: 0 };
+  function dueCards() { const now = Date.now(); return cards().filter((c) => SRS.isDue(prog.srs[c.key], now)); }
+  const freshCards = () => cards().filter((c) => !prog.srs[c.key] && unlocked(c));
+  const newLeft = () => Math.max(0, prog.revCfg.newPerDay - todayLog().nw);
+  const todayCount = () => dueCards().length + Math.min(newLeft(), freshCards().length);
+  function cardLabel(c) {
+    if (c.kind === 'pr') return T({ zh: c.p.zh[0], en: c.p.en[0] });
+    if (c.kind === 'qa') return T(c.q);
+    if (c.kind === 'ch') return T(c.b.q);
+    return T(c.b.title) || T(LESSONS[c.lid].title);
+  }
+
+  // 新卡按种类轮流出（棋理、认局面、选择题、走棋……），混着练比一类一类练更能举一反三
+  function pickNew(fresh, n) {
+    const by = {}; for (const c of fresh) (by[c.kind] = by[c.kind] || []).push(c);
+    const kinds = ['own', 'pr', 'pos', 'nb', 'ch', 'mv', 'qa'].filter((k) => by[k]);
+    const out = [];
+    for (let r = 0; out.length < n && kinds.some((k) => by[k].length); r++) for (const k of kinds) if (out.length < n && by[k].length) out.push(by[k].shift());
     return out;
   }
-  function dueCards() { const now = Date.now(); return allCards().filter((c) => !prog.cards[c.key] || prog.cards[c.key].due <= now); }
-  const rv = { queue: null, flipped: false };
-  function renderReview(all) {
-    if (!rv.queue || all !== undefined) { rv.queue = all ? allCards() : dueCards(); rv.queue.sort(() => Math.random() - 0.5); rv.flipped = false; }
-    let h = `<h1>${t('revTitle')}</h1><p>${t('revIntro')}</p>`;
-    const total = allCards().length;
-    if (!total) h += `<p class="muted">${t('revEmpty')}</p><button class="btn pri" data-sec-go="map">← ${t('mapTitle')}</button>`;
-    else if (!rv.queue.length) h += `<p>${t('revNone')} <button class="btn" data-review-all="1">${t('revAll')}</button></p>`;
-    else {
-      const c = rv.queue[0];
-      h += `<div class="rcard"><div class="rmeta">${t('revFrom')}<a href="#${c.lid}">${esc(T(LESSONS[c.lid].title))}</a> · ${t('revLeft', rv.queue.length)}</div><div class="rq">${T(c.q)}</div>`;
-      if (rv.flipped) h += `<div class="ra">${T(c.a)}</div><div class="btns"><button data-grade="0" class="g0">${t('revAgain')}</button><button data-grade="1" class="g1">${t('revHard')}</button><button data-grade="2" class="g2 pri">${t('revGood')}</button></div>`;
+  const rv = { view: 'today', queue: null, again: new Set(), cs: null, day: -1 };
+  function startSession(extra) {
+    const due = shuffle(dueCards());
+    const nw = pickNew(freshCards(), extra ? 10 : newLeft());
+    // 新卡均匀插在旧卡中间
+    const q = [...due], step = nw.length ? Math.max(1, Math.floor(due.length / nw.length)) : 1;
+    nw.forEach((c, i) => q.splice(Math.min(q.length, (i + 1) * step + i), 0, c));
+    rv.queue = q; rv.again = new Set(); rv.cs = null; rv.day = SRS.dayNum(Date.now());
+  }
+
+  function prepCard(c) {
+    const cs = { flipped: false, picked: -1, result: null };
+    if (c.kind === 'pos') {
+      const b = c.b;
+      let s = E.parseFEN(b.fen || E.START);
+      const marks = {};
+      if ((b.fen || E.START).startsWith(START_FEN) && (b.moves || []).length) {
+        for (const mv of b.moves) { const m = E.legalMoves(s).find((x) => norm(E.san(s, x)) === norm(mv[0])); if (!m) break; s = E.makeMove(s, m); }
+      } else {
+        if (b.marks) for (const k of ['g', 'r', 'b']) for (const n of b.marks[k] || []) marks[E.sqIndex(n)] = k;
+        if (b.showFrom) { const f = E.sqIndex(b.showFrom); E.legalMoves(s).filter((m) => m.from === f).forEach((m) => { marks[m.to] = 'g'; }); }
+      }
+      cs.s = s; cs.flip = !!b.flip; cs.marks = marks;
+      const right = c.prs[0];
+      const others = PR_ALL.filter((x) => x.p.link !== c.lid);
+      const same = shuffle(others.filter((x) => x.cat === right.cat)).slice(0, 2);
+      const diff = shuffle(others.filter((x) => x.cat !== right.cat)).slice(0, 4 - 1 - same.length);
+      cs.opts = shuffle([right, ...same, ...diff]);
+      cs.answer = cs.opts.indexOf(right);
+    } else if (c.kind === 'ch') {
+      cs.opts = c.b.options; cs.answer = c.b.answer;
+      if (c.b.fen) { cs.s = E.parseFEN(c.b.fen); cs.flip = !!c.b.flip; cs.marks = {}; if (c.b.marks) for (const k of ['g', 'r', 'b']) for (const n of c.b.marks[k] || []) cs.marks[E.sqIndex(n)] = k; }
+    } else if (c.kind === 'mv' || c.kind === 'nb' || c.kind === 'own') {
+      cs.s = E.parseFEN(c.b.fen); cs.flip = cs.s.turn === 'b'; cs.sel = -1; cs.targets = []; cs.marks = {}; cs.last = null;
+    }
+    return cs;
+  }
+
+  function miniBoard(cs, clickable) {
+    const s = cs.s, targets = new Set((cs.targets || []).map((m) => m.to));
+    let h = `<div class="mini-wrap"><div class="board">`;
+    for (let vi = 0; vi < 64; vi++) {
+      const sq = cs.flip ? 63 - vi : vi, r = sq >> 3, f = sq & 7;
+      const cls = ['sq', (r + f) % 2 ? 'dark' : 'light'];
+      if (cs.last && (cs.last.from === sq || cs.last.to === sq)) cls.push('last');
+      if (cs.sel === sq) cls.push('sel');
+      if (clickable) cls.push('click');
+      let inner = cs.marks && cs.marks[sq] ? `<span class="mk ${cs.marks[sq]}"></span>` : '';
+      if (vi % 8 === 0) inner += `<span class="coord r">${8 - r}</span>`;
+      if (vi >= 56) inner += `<span class="coord f">${FILES[f]}</span>`;
+      const p = s.b[sq];
+      if (p) inner += `<span class="pc ${p === p.toUpperCase() ? 'w' : 'b'}">${GLYPH[p.toLowerCase()]}${VS}</span>`;
+      if (targets.has(sq)) inner += p ? '<span class="ring"></span>' : '<span class="dot"></span>';
+      h += `<div class="${cls.join(' ')}" data-msq="${sq}">${inner}</div>`;
+    }
+    return h + '</div></div>';
+  }
+
+  function gradeBtns(c, gs) {
+    const pv = SRS.preview(prog.srs[c.key], Date.now());
+    const again = rv.again.has(c.key);
+    return `<div class="btns gr">${gs.map((g) => `<button data-rg="${g}" class="g${g - 1}${g === 3 ? ' pri' : ''}">${GL[lang][g]}${again ? '' : `<small>${g === 1 ? ZL('明天', 'tomorrow') : fmtIvl(pv[g - 1])}</small>`}</button>`).join('')}</div>`;
+  }
+  function optsHTML(c, cs) {
+    const label = (o) => (c.kind === 'pos' ? T({ zh: o.p.zh[0], en: o.p.en[0] }) : T(o));
+    return `<div class="choice"><div class="opts">${cs.opts.map((o, k) => {
+      const cl = cs.picked < 0 ? '' : k === cs.answer ? 'right' : k === cs.picked ? 'wrong' : '';
+      return `<button data-ropt="${k}" class="${cl}" ${cs.picked >= 0 ? 'disabled' : ''}>${String.fromCharCode(65 + k)}. ${esc(label(o))}</button>`;
+    }).join('')}</div></div>`;
+  }
+
+  function cardHTML(c) {
+    const cs = rv.cs || (rv.cs = prepCard(c));
+    const st0 = prog.srs[c.key];
+    const tag = rv.again.has(c.key) ? ZL('再来一次', 'once more') : st0 ? ZL(`记忆保持率 ${pct(SRS.R(st0, Date.now()))}`, `recall ${pct(SRS.R(st0, Date.now()))}`) : ZL('新卡', 'new');
+    let h = `<div class="rcard"><div class="rmeta">${KIND[c.kind].icon} ${ZL(KIND[c.kind].zh, KIND[c.kind].en)} · <span class="rtag">${tag}</span> · ${t('revLeft', rv.queue.length)}<br>${t('revFrom')}<a href="#${c.lid}">${c.lid === 'postgame' ? ZL('赛后复盘', 'Post-game review') : esc(T(LESSONS[c.lid].title))}</a></div>`;
+    if (c.kind === 'pr') {
+      h += `<div class="rq">“${esc(cardLabel(c))}”</div><p class="muted">${ZL('大声讲出来（像讲给爸爸听）：<b>目标</b>是什么？<b>为什么</b>？<b>好处</b>？<b>坏处 / 代价</b>？<b>什么时候不适用</b>？讲完再翻开对照。', 'Say it out loud (as if explaining to Dad): the <b>goal</b>? <b>why</b>? <b>benefit</b>? <b>cost</b>? <b>when it doesn’t apply</b>? Then flip to check.')}</p>`;
+      if (cs.flipped) h += `<div class="ra">${linkify(T(c.back).replace(/\{\{([\w-]+)\}\}/g, (_, id) => (LESSONS[id] ? esc(T(LESSONS[id].title)) : id)), c.lid)}</div><p class="muted">${ZL('评分：每一项都讲到了 = 记得；漏了一两项 = 模糊；想不起来 = 忘了。', 'Grade: every row covered = Got it; missed one or two = Shaky; blank = Forgot.')}</p>${gradeBtns(c, [1, 2, 3, 4])}`;
       else h += `<div class="btns"><button data-flip="1" class="pri">${t('revShow')}</button></div>`;
-      h += '</div>';
+    } else if (c.kind === 'qa') {
+      h += `<div class="rq">${T(c.q)}</div>`;
+      if (cs.flipped) h += `<div class="ra">${T(c.a)}</div>${gradeBtns(c, [1, 2, 3, 4])}`;
+      else h += `<p class="muted">${ZL('先大声说出答案，再翻开。', 'Say your answer out loud first, then flip.')}</p><div class="btns"><button data-flip="1" class="pri">${t('revShow')}</button></div>`;
+    } else if (c.kind === 'pos' || c.kind === 'ch') {
+      if (cs.s) h += miniBoard(cs, false);
+      h += `<div class="rq">${c.kind === 'pos' ? ZL('这个局面主要体现哪一条棋理？', 'Which principle does this position show?') : T(c.b.q)}</div>`;
+      if (c.kind === 'pos' && !cs.said) {
+        // 先不给选项：真实比赛里没有人告诉你用哪条棋理，要自己从局面里看出来
+        h += `<p>${ZL('<b>先不看选项</b>，大声说出来：<br>① 这个局面<b>最重要的特点</b>是什么？（兵形、王的位置、开放线、哪个子好哪个子坏）<br>② 所以<b>应该怎么下</b>？用的是哪条棋理？', '<b>Before seeing options</b>, say out loud:<br>① What is the <b>most important feature</b> here? (pawn structure, king position, open files, good and bad pieces)<br>② So <b>what should you do</b>? Which principle is it?')}</p><div class="btns"><button data-rsaid="1" class="pri">${ZL('说好了，显示选项', 'Said it, show options')}</button></div>`;
+        return h + '</div>';
+      }
+      h += optsHTML(c, cs);
+      if (cs.picked >= 0) {
+        const ok = cs.picked === cs.answer;
+        h += `<div class="ra"><b>${ok ? '✅ ' + ZL('对！', 'Right!') : '❌ ' + ZL('不对。', 'Not quite.')}</b> `;
+        if (c.kind === 'pos') {
+          h += `<b>${esc(T(c.b.title))}</b>${c.b.note ? ' — ' + T(c.b.note) : ''}<br>${ZL('相关棋理：', 'Principle: ')}${c.prs.map((x) => `<a href="#pr-${x.cat}@${x.k}">${esc(T({ zh: x.p.zh[0], en: x.p.en[0] }))}</a>`).join('、')} · <a href="#${c.lid}">${ZL('看整课', 'Full lesson')} →</a>`;
+        } else h += T(c.b.explain);
+        h += '</div>';
+        h += ok ? gradeBtns(c, [2, 3, 4]) : `<div class="btns gr"><button data-rg="1" class="pri">${ZL('下一张（这张明天再考）', 'Next (this one comes back tomorrow)')}</button></div>`;
+      }
+    } else {
+      h += miniBoard(cs, !cs.result);
+      h += `<div class="rq sm">${T(c.b.prompt)}</div>`;
+      if (!cs.result) h += `<p class="muted">${ZL('在棋盘上走出你的答案（先点棋子，再点目标格）。想不出来就点“看答案”。', 'Play your answer on the board (tap a piece, then its square). Stuck? Tap “Show answer”.')}</p><div class="btns"><button data-rgiveup="1">${ZL('看答案', 'Show answer')}</button></div>`;
+      else {
+        const ans = Array.isArray(c.b.answers) ? c.b.answers.join(ZL('、', ', ')) : ZL('将杀', 'checkmate');
+        h += `<div class="ra">${cs.result === 'ok' ? '✅ ' + ZL('对！', 'Right!') : `❌ ${cs.played ? ZL(`${esc(cs.played)} 不是最好的。`, `${esc(cs.played)} isn’t best.`) : ''}${ZL('答案：', 'Answer: ')}<b>${esc(ans)}</b>`} ${T(c.b.ok)}</div>`;
+        h += cs.result === 'ok' ? gradeBtns(c, [2, 3, 4]) : `<div class="btns gr"><button data-rg="1" class="pri">${ZL('下一张（这张明天再考）', 'Next (this one comes back tomorrow)')}</button></div>`;
+      }
+    }
+    return h + '</div>';
+  }
+
+  function todayHTML() {
+    if (!rv.queue || rv.day !== SRS.dayNum(Date.now())) startSession();
+    const lg = todayLog(), all = cards();
+    let h = `<p class="rsum">${ZL(`今天已完成 <b>${lg.n}</b> 张${lg.n ? `（答对 ${pct(lg.ok / lg.n)}）` : ''} · 还剩 <b>${rv.queue.length}</b> 张`, `Done today: <b>${lg.n}</b>${lg.n ? ` (${pct(lg.ok / lg.n)} right)` : ''} · <b>${rv.queue.length}</b> left`)}</p>`;
+    if (!all.some(unlocked)) return h + `<p class="muted">${t('revEmpty')}</p><button class="btn pri" data-sec-go="map">← ${t('mapTitle')}</button>`;
+    if (!rv.queue.length) {
+      const fr = freshCards().length;
+      h += `<div class="rcard"><div class="rq">🎉 ${ZL('今天的复习做完了！', 'All done for today!')}</div><p>${ZL('明天再来。间隔一段时间、快要忘的时候再复习，记得最牢；今天多刷一遍旧卡效果不大。', 'Come back tomorrow. Reviewing just before you forget works best; drilling the same cards again today adds little.')}</p><div class="btns">`;
+      if (fr) h += `<button data-rmore="1" class="pri">${ZL(`再学 10 张新卡（还有 ${fr} 张）`, `Learn 10 more new cards (${fr} available)`)}</button>`;
+      h += `<button data-rview="stats">${ZL('看我的记忆曲线', 'See my memory curve')}</button></div>`;
+      if (!fr) h += `<p class="muted">${ZL('新卡都学完了。去学新的一课，这课的卡会自动加进来。', 'No new cards left. Study a new lesson and its cards join automatically.')}</p>`;
+      return h + '</div>';
+    }
+    return h + cardHTML(rv.queue[0]);
+  }
+
+  /* 记忆曲线和进度 */
+  // 图表的坐标宽度跟屏幕一样宽，手机上字才不会被缩得太小
+  const chartW = () => Math.round(Math.min(640, Math.max(320, (($('#lesson') || {}).clientWidth || 640) - 60)));
+  function curveSVG() {
+    const W = chartW(), H = W < 500 ? 200 : 230, L0 = 40, R0 = W < 500 ? 74 : 96, T0 = 14, B0 = 30, D = 60;
+    const X = (d) => L0 + (d / D) * (W - L0 - R0), Y = (r) => T0 + (1 - r) * (H - T0 - B0);
+    const once = [], rep = [], dots = [];
+    for (let d = 0; d <= D; d += 0.5) once.push([d, SRS.retr(d, 3.5)]);
+    const B = 1e12; // 模拟用的起点时间
+    let c = SRS.next(null, 3, B), t0 = 0;
+    rep.push([0, 1]);
+    for (let d = 0.25; d <= D; d += 0.25) {
+      if (d - t0 >= c.ivl) { const tr = t0 + c.ivl; rep.push([tr, SRS.retr(tr - t0, c.S)]); c = SRS.next(c, 3, B + tr * DAY); t0 = tr; dots.push(tr); rep.push([tr, 1]); }
+      rep.push([d, SRS.retr(d - t0, c.S)]);
+    }
+    const path = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(' ');
+    let s = `<svg class="chart" data-curve="1" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ZL('遗忘曲线', 'Forgetting curve')}">`;
+    for (const r of [0, 0.5, 0.9, 1]) s += `<line class="grid${r === 0.9 ? ' tgt' : ''}" x1="${L0}" x2="${W - R0}" y1="${Y(r)}" y2="${Y(r)}"/><text class="ax" x="${L0 - 6}" y="${Y(r) + 4}" text-anchor="end">${pct(r)}</text>`;
+    for (const d of [0, 7, 14, 30, 45, 60]) s += `<text class="ax" x="${X(d)}" y="${H - 10}" text-anchor="middle">${d}${ZL('天', 'd')}</text>`;
+    s += `<path class="ln once" d="${path(once)}"/><path class="ln rep" d="${path(rep)}"/>`;
+    for (const d of dots) if (d <= D) s += `<circle class="dt" cx="${X(d)}" cy="${Y(1)}" r="4"/>`;
+    s += `<text class="lbl" x="${W - R0 + 6}" y="${Y(once[once.length - 1][1]) + 4}">${ZL('不复习', 'No review')}</text>`;
+    s += `<text class="lbl" x="${W - R0 + 6}" y="${Y(rep[rep.length - 1][1]) + 4}">${ZL('按时复习', 'On schedule')}</text>`;
+    s += `<line class="xh" x1="0" x2="0" y1="${T0}" y2="${H - B0}" style="display:none"/>`;
+    s += `<rect class="hit" x="${L0}" y="${T0}" width="${W - L0 - R0}" height="${H - T0 - B0}" data-cx="${L0}" data-cw="${W - L0 - R0}" data-days="${D}"/></svg>`;
+    rv.curve = { once, rep };
+    return s;
+  }
+  function dueBarsSVG() {
+    const now = Date.now(), d0 = SRS.dayNum(now), N = 14, cnt = new Array(N).fill(0);
+    for (const c of cards()) { const s = prog.srs[c.key]; if (!s || !s.last) continue; const i = Math.max(0, s.due - d0); if (i < N) cnt[i]++; }
+    const W = chartW(), H = 170, L0 = 34, T0 = 12, B0 = 28, max = Math.max(4, ...cnt);
+    const bw = (W - L0) / N, Y = (v) => T0 + (1 - v / max) * (H - T0 - B0);
+    let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ZL('未来 14 天每天要复习的卡数', 'Cards due over the next 14 days')}">`;
+    const tick = Math.ceil(max / 4);
+    for (let v = 0; v <= max; v += tick) s += `<line class="grid" x1="${L0}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${L0 - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    cnt.forEach((v, i) => {
+      const x = L0 + i * bw + 3, w = bw - 6, y = Y(v), hh = H - B0 - y;
+      const day = i === 0 ? ZL('今天', 'Today') : i === 1 ? ZL('明天', 'Tmrw') : new Date(now + i * DAY).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric' });
+      if (v) s += `<path class="bar" d="M${x} ${H - B0}V${y + 4}a4 4 0 0 1 4 -4h${w - 8}a4 4 0 0 1 4 4V${H - B0}z"/>`;
+      s += `<rect class="hit" x="${L0 + i * bw}" y="${T0}" width="${bw}" height="${H - T0 - B0}" data-tip="${esc(day)}: ${v} ${ZL('张', 'cards')}"/>`;
+      if (i % (W < 500 ? 3 : 2) === 0) s += `<text class="ax" x="${L0 + i * bw + bw / 2}" y="${H - 9}" text-anchor="middle">${esc(day)}</text>`;
+    });
+    return s + `<line class="base" x1="${L0}" x2="${W}" y1="${H - B0}" y2="${H - B0}"/></svg>`;
+  }
+  function statsHTML() {
+    const now = Date.now(), all = cards();
+    const studied = all.filter((c) => prog.srs[c.key] && prog.srs[c.key].last);
+    const solid = studied.filter((c) => SRS.level(prog.srs[c.key]) === 3).length;
+    const avgR = studied.length ? studied.reduce((a, c) => a + SRS.R(prog.srs[c.key], now), 0) / studied.length : 0;
+    let streak = 0; for (let d = SRS.dayNum(now) - (todayLog().n ? 0 : 1); prog.revlog[d] && prog.revlog[d].n; d--) streak++;
+    const tile = (v, l) => `<div class="tile"><b>${v}</b><span>${l}</span></div>`;
+    let h = `<div class="tiles">${tile(todayCount(), ZL('今天要复习', 'Due today'))}${tile(studied.length, ZL('正在记的卡', 'Cards in memory'))}${tile(solid, ZL('记牢了（30 天以上）', 'Solid (30+ days)'))}${tile(studied.length ? pct(avgR) : '–', ZL('现在平均记得', 'Average recall now'))}${tile(streak, ZL('连续复习天数', 'Day streak'))}</div>`;
+    h += `<h2>${ZL('遗忘曲线：为什么要按时复习', 'The forgetting curve: why review on schedule')}</h2>`;
+    h += `<p>${ZL('心理学家艾宾浩斯发现：学过的东西，如果不复习，几天之内就忘掉一大半（灰线）。但每次<b>在快要忘、还没忘的时候</b>复习一次，忘得就慢一些，下次可以隔更久（绿线）。这个 app 给每张卡算一个“记忆保持率”，降到 90% 那天就安排复习：一开始隔几天，后来隔几周、几个月。', 'Ebbinghaus found that without review we forget most of what we learn within days (gray). But each review <b>just before you forget</b> makes the memory decay more slowly, so the next gap can be longer (green). The app estimates each card’s recall and schedules it when it drops to 90%: days at first, then weeks, then months.')}</p>`;
+    h += `<div class="chart-box"><div class="legend"><span><i class="sw once"></i>${ZL('学一次，不复习', 'Learned once, never reviewed')}</span><span><i class="sw rep"></i>${ZL('按时复习（● = 复习一次）', 'Reviewed on schedule (● = a review)')}</span></div>${curveSVG()}</div>`;
+    h += `<p class="muted">${ZL('四个按钮怎么选：<b>忘了</b>（明天再来）· <b>模糊</b>（想了很久或只答对一半）· <b>记得</b>（答对了）· <b>很熟</b>（一下就答出来）。诚实地选，不要怕选“忘了”：选错了间隔会乱，反而记不牢。', 'Grading: <b>Forgot</b> (back tomorrow) · <b>Shaky</b> (slow or half right) · <b>Got it</b> · <b>Easy</b> (instant). Be honest: inflated grades stretch the gaps too far and you forget.')}</p>`;
+    h += `<h2>${ZL('接下来 14 天', 'The next 14 days')}</h2><div class="chart-box">${dueBarsSVG()}</div>`;
+    // 各类棋理掌握情况
+    const PR = window.PRINCIPLES || {};
+    const rows = [];
+    for (const cat of Object.keys(PR)) if (LESSONS['pr-' + cat]) rows.push([cat, T(LESSONS['pr-' + cat].node || LESSONS['pr-' + cat].title)]);
+    for (const k of ['ch', 'mv', 'qa', 'own']) rows.push([k, ZL(KIND[k].zh, KIND[k].en)]);
+    for (const l of ['ev-notebook', 'ev-otb-notebook', 'el-notebook']) if (LESSONS[l]) rows.push([l, T(LESSONS[l].title)]);
+    const cols = [3, 2, 1, 0];
+    h += `<h2>${ZL('每一类掌握得怎么样', 'Mastery by area')}</h2><p class="muted">${ZL('“全方位掌握”就是每一行都慢慢变深。哪一行浅，就多学那一类的课。', '“All-round mastery” means every row slowly darkens. Study more lessons in the lightest rows.')}</p>`;
+    h += `<div class="legend">${cols.map((l) => `<span><i class="sw l${l}"></i>${LV[lang][l]}</span>`).join('')}<span><i class="sw lk"></i>${ZL('还没学到', 'Not unlocked')}</span></div><div class="mrows">`;
+    for (const [g, name] of rows) {
+      const cs = all.filter((c) => c.grp === g); if (!cs.length) continue;
+      const n = [0, 0, 0, 0]; let lk = 0;
+      for (const c of cs) { if (!unlocked(c)) lk++; else n[SRS.level(prog.srs[c.key])]++; }
+      const seg = (v, cl, label) => (v ? `<i class="${cl}" style="flex:${v}" data-tip="${esc(name)} · ${label}: ${v}"></i>` : '');
+      h += `<div class="mrow"><span class="mn">${esc(name)}</span><span class="mbar">${cols.map((l) => seg(n[l], 'l' + l, LV[lang][l])).join('')}${seg(lk, 'lk', ZL('还没学到', 'Not unlocked'))}</span><span class="mc">${n[3] + n[2]} / ${cs.length}</span></div>`;
+    }
+    h += '</div>';
+    // 最需要加强的卡
+    const weak = studied.filter((c) => prog.srs[c.key].lapses).sort((a, b) => prog.srs[b.key].lapses - prog.srs[a.key].lapses || SRS.R(prog.srs[a.key], now) - SRS.R(prog.srs[b.key], now)).slice(0, 8);
+    if (weak.length) {
+      h += `<h2>${ZL('最容易忘的卡', 'Cards you forget most')}</h2><p class="muted">${ZL('同一张卡忘了好几次，说明“为什么”还没真正懂。回到那一课，重新讲给爸爸听一遍。', 'Forgetting a card repeatedly means the “why” isn’t understood yet. Go back to the lesson and explain it to Dad again.')}</p><ul class="weak">`;
+      for (const c of weak) h += `<li>${KIND[c.kind].icon} <a href="#${c.kind === 'pr' ? `${c.lid}@${c.pk}` : c.lid}">${esc(cardLabel(c).replace(/<[^>]+>/g, '').slice(0, 60))}</a> <span class="muted">· ${ZL(`忘了 ${prog.srs[c.key].lapses} 次`, `forgot ${prog.srs[c.key].lapses}×`)}</span></li>`;
+      h += '</ul>';
+    }
+    h += `<h2>${ZL('设置', 'Settings')}</h2><div class="btns">${ZL('每天新卡：', 'New cards per day: ')}${[5, 8, 12, 20].map((n) => `<button data-rnew="${n}" class="${prog.revCfg.newPerDay === n ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    h += `<h3>${ZL('重新开始', 'Start over')}</h3><div class="btns"><button data-rreset="review">${ZL('清空复习记录', 'Clear review records')}</button><button data-rreset="all" class="g0">${ZL('清空全部学习进度（给新的人用）', 'Clear all progress (for a new learner)')}</button></div>`;
+    h += `<p class="muted">${ZL('“清空复习记录”只清复习卡的记忆数据，看过的课还在。“清空全部”会把看过的课、做过的练习、★ 讲给爸爸听、复习、出声思考和赛后复盘记录全部清掉，像第一次打开一样。', '“Clear review records” resets only the card memory data; studied lessons stay. “Clear all” wipes lessons seen, exercises, ★ explanations, review and think-aloud history, as on first launch.')}</p>`;
+    h += `<p class="muted">${ZL('建议每天 10–15 分钟，先复习到期的卡，再学新卡。进度只存在这台设备的浏览器里，换设备会从头开始。', 'Aim for 10–15 minutes a day: due cards first, then new ones. Progress is saved in this browser only.')}</p>`;
+    return h;
+  }
+
+  function renderReview() {
+    let h = `<h1>${ZL('复习：跟遗忘曲线赛跑', 'Review: beat the forgetting curve')}</h1>`;
+    h += `<div class="rtabs"><button data-rview="today" class="${rv.view === 'today' ? 'on' : ''}">${ZL('今天复习', 'Today')}</button><button data-rview="stats" class="${rv.view === 'stats' ? 'on' : ''}">${ZL('记忆曲线和进度', 'Memory curve & progress')}</button></div>`;
+    h += rv.view === 'stats' ? statsHTML() : todayHTML();
+    h += '<div id="rvTip" class="rvtip" hidden></div>';
+    $('#lesson').innerHTML = h;
+  }
+  function rgrade(g) {
+    const c = rv.queue.shift(), now = Date.now();
+    if (!rv.again.has(c.key)) {
+      const old = prog.srs[c.key];
+      prog.srs[c.key] = SRS.next(old, g, now);
+      const d = SRS.dayNum(now), lg = prog.revlog[d] = prog.revlog[d] || { n: 0, ok: 0, nw: 0 };
+      lg.n++; if (g > 1) lg.ok++; if (!old) lg.nw++;
+      // 忘了的卡：今天隔几张再来一次（不再改变间隔）
+      if (g === 1) { rv.again.add(c.key); rv.queue.splice(Math.min(4, rv.queue.length), 0, c); }
+      saveProg();
+    }
+    rv.cs = null; renderReview(); renderTabs();
+    window.scrollTo({ top: 0 });
+  }
+  function rvClick(e) {
+    const v = e.target.closest('[data-rview]'); if (v) { rv.view = v.dataset.rview; { renderReview(); return true; } }
+    if (e.target.closest('[data-rmore]')) { startSession(true); { renderReview(); return true; } }
+    const rs = e.target.closest('[data-rreset]');
+    if (rs) {
+      const all = rs.dataset.rreset === 'all';
+      if (!confirm(all ? ZL('确定清空全部学习进度吗？看过的课、练习、★、复习和出声思考记录都会清掉，不能恢复。', 'Clear ALL progress? Lessons, exercises, ★, review and think-aloud history will be erased. This cannot be undone.') : ZL('确定清空复习记录吗？复习卡会从头开始，看过的课不受影响。', 'Clear review records? Cards start over; studied lessons are kept.'))) return true;
+      prog.srs = {}; prog.revlog = {}; prog.cards = {};
+      if (all) { prog.visited = {}; prog.solved = {}; prog.fey = {}; prog.think = []; prog.reviews = []; }
+      CARDS = null;
+      saveProg(); rv.queue = null; rv.cs = null; rv.view = 'today';
+      renderReview(); renderTabs();
+      return true;
+    }
+    const nw = e.target.closest('[data-rnew]'); if (nw) { prog.revCfg.newPerDay = +nw.dataset.rnew; saveProg(); rv.queue = null; { renderReview(); return true; } }
+    if (e.target.closest('[data-flip]')) { rv.cs.flipped = true; { renderReview(); return true; } }
+    const gr = e.target.closest('[data-rg]'); if (gr) { rgrade(+gr.dataset.rg); return true; }
+    const op = e.target.closest('[data-ropt]'); if (op && rv.cs.picked < 0) { rv.cs.picked = +op.dataset.ropt; { renderReview(); return true; } }
+    if (e.target.closest('[data-rsaid]')) { rv.cs.said = true; renderReview(); return true; }
+    if (e.target.closest('[data-rgiveup]')) { rv.cs.result = 'no'; { renderReview(); return true; } }
+    const sqEl = e.target.closest('[data-msq]');
+    if (sqEl && rv.cs && rv.cs.sel !== undefined && !rv.cs.result) {
+      const cs = rv.cs, sq = +sqEl.dataset.msq, c = rv.queue[0];
+      const mv = cs.targets.find((m) => m.to === sq);
+      if (mv) {
+        const m = cs.targets.filter((x) => x.to === sq).find((x) => !x.promo || x.promo.toLowerCase() === 'q') || mv;
+        const san = E.san(cs.s, m), after = E.makeMove(cs.s, m);
+        const ok = c.b.answers === 'mate' ? E.status(after) === 'checkmate' : c.b.answers.some((a) => norm(a) === norm(san));
+        cs.s = after; cs.last = m; cs.sel = -1; cs.targets = []; cs.result = ok ? 'ok' : 'no'; cs.played = san;
+        { renderReview(); return true; }
+      }
+      const p = cs.s.b[sq];
+      if (p && (p === p.toUpperCase() ? 'w' : 'b') === cs.s.turn) { cs.sel = sq; cs.targets = E.legalMoves(cs.s).filter((x) => x.from === sq); }
+      else { cs.sel = -1; cs.targets = []; }
+      { renderReview(); return true; }
+    }
+    return null;
+  }
+  // 图表悬停提示
+  function rvHover(e) {
+    const tip = document.getElementById('rvTip'); if (!tip) return;
+    const svg = e.target.closest && e.target.closest('svg.chart');
+    const xh = svg && svg.querySelector('.xh');
+    if (xh) xh.style.display = 'none';
+    let text = null;
+    if (e.target.dataset && e.target.dataset.tip) text = e.target.dataset.tip;
+    else if (svg && svg.dataset.curve && e.target.classList.contains('hit') && rv.curve) {
+      const r = e.target, box = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+      const x = ((e.clientX - box.left) / box.width) * vb.width;
+      const cx = +r.dataset.cx, cw = +r.dataset.cw, D = +r.dataset.days;
+      const d = Math.max(0, Math.min(D, ((x - cx) / cw) * D));
+      const near = (pts) => pts.reduce((a, p) => (Math.abs(p[0] - d) <= Math.abs(a[0] - d) ? p : a))[1];
+      xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.style.display = '';
+      text = ZL(`第 ${Math.round(d)} 天：不复习 ${pct(near(rv.curve.once))} · 按时复习 ${pct(near(rv.curve.rep))}`, `Day ${Math.round(d)}: no review ${pct(near(rv.curve.once))} · on schedule ${pct(near(rv.curve.rep))}`);
+    }
+    if (!text) { tip.hidden = true; return; }
+    tip.textContent = text; tip.hidden = false;
+    const W = window.innerWidth, tw = tip.offsetWidth;
+    tip.style.left = Math.min(W - tw - 8, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+  }
+  $('#lesson').addEventListener('pointermove', (e) => { if (st.section === 'review') rvHover(e); });
+  $('#lesson').addEventListener('pointerleave', () => { const tip = document.getElementById('rvTip'); if (tip) tip.hidden = true; });
+
+
+  /* ---------- 出声思考（限时）：孩子边想边说，爸爸按顺序点他说到的步骤，看有没有想多余的 ---------- */
+  prog.think = prog.think || [];
+  // 跟“思考流程”那一课的五步完全一样（口诀卡也是这五步）
+  const TH_STEPS = [
+    { k: 'opp', f: .14, zh: '① 他刚才想干什么？（将军、吃子、威胁）', en: '① What did he just do? (checks, captures, threats)' },
+    { k: 'plan', f: .14, zh: '② 这个局面需要什么？（计划）', en: '② What does the position need? (plan)' },
+    { k: 'cand', f: .18, zh: '③ 去掉坏棋，留 2–3 个候选', en: '③ Drop bad moves, keep 2–3 candidates' },
+    { k: 'calc', f: .42, zh: '④ 只算强迫的棋，每条算一次', en: '④ Calculate forcing lines only, each once' },
+    { k: 'safe', f: .12, zh: '⑤ 5 秒检查再走', en: '⑤ Five-second check, then move' },
+  ];
+  const TH_WASTE = [
+    { k: 'deep', zh: '安静局面算得太深', en: 'Deep calculation in a quiet position' },
+    { k: 'again', zh: '同一条变化又算一遍', en: 'Recalculated the same line' },
+    { k: 'one', zh: '只看一步，没比较候选', en: 'Only one move, no comparison' },
+    { k: 'silly', zh: '算对方不会走的棋', en: 'Analysed moves he won’t play' },
+    { k: 'doubt', zh: '决定了又犹豫', en: 'Decided, then dithered' },
+    { k: 'blank', zh: '发呆 / 想别的', en: 'Blank / off-topic' },
+  ];
+  const th = { phase: 'setup', type: prog.thinkType || 'mix', budget: prog.thinkBudget || 90, cs: null, pos: null, t0: 0, end: 0, log: [], waste: {}, timer: null };
+  function thPick(type) {
+    const pool = [];
+    if (type === 'mix' || type === 'tac') {
+      const seen = new Set();
+      for (const list of Object.values(window.LICHESS_PUZZLES || {})) for (const p of list) if (p[3] >= 1400 && p[3] <= 2100 && !seen.has(p[0])) { seen.add(p[0]); pool.push({ kind: 'tac', p }); }
+    }
+    const quiet = [], nb = [];
+    if (type === 'mix' || type === 'quiet') for (const [lid, Ls] of Object.entries(LESSONS)) {
+      if (NO_REVIEW.has(lid) || !/^(st-|s-|eg-|e-|p-routine|p-count|pc-)/.test(lid)) continue;
+      Ls.blocks.forEach((b) => { if (b.t === 'board' && b.fen && (b.moves || []).length && !b.fen.startsWith(START_FEN) && b.fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length >= 14) quiet.push({ kind: 'quiet', lid, b }); });
+    }
+    if (type === 'mix' || type === 'nb') for (const lid of ['ev-notebook', 'el-notebook', 'ev-otb-notebook']) if (LESSONS[lid]) LESSONS[lid].blocks.forEach((b) => { if (b.t === 'quiz') nb.push({ kind: 'nb', lid, b }); });
+    // 混合：战术、安静局面、错题各占一部分，孩子不知道这一题有没有战术，跟实战一样
+    const r = Math.random();
+    let src = type === 'mix' ? (r < 0.4 ? pool : r < 0.8 ? quiet : nb) : type === 'tac' ? pool : type === 'quiet' ? quiet : nb;
+    if (!src.length) src = pool.length ? pool : quiet.length ? quiet : nb;
+    if (!src.length) return null;
+    const x = src[Math.floor(Math.random() * src.length)];
+    if (x.kind === 'tac') {
+      let s = E.parseFEN(x.p[1]); const [first, sol] = x.p[2].split(' ');
+      const m0 = E.legalMoves(s).find((m) => E.sqName(m.from) + E.sqName(m.to) + (m.promo ? m.promo.toLowerCase() : '') === first);
+      s = E.makeMove(s, m0);
+      const ms = E.legalMoves(s).find((m) => E.sqName(m.from) + E.sqName(m.to) + (m.promo ? m.promo.toLowerCase() : '') === sol);
+      return { kind: 'tac', s, last: m0, best: [E.san(s, ms)], ref: ZL(`lichess 谜题 ${x.p[0]}（${x.p[3]} 分）`, `lichess puzzle ${x.p[0]} (${x.p[3]})`), url: `https://lichess.org/training/${x.p[0]}` };
+    }
+    if (x.kind === 'quiet') {
+      const s = E.parseFEN(x.b.fen);
+      return { kind: 'quiet', s, last: null, best: [x.b.moves[0][0]], lid: x.lid, ref: `${T(x.b.title) || ''}${x.b.note ? ' — ' + T(x.b.note) : ''}` };
+    }
+    return { kind: 'nb', s: E.parseFEN(x.b.fen), last: null, best: x.b.answers, lid: x.lid, ref: T(x.b.prompt) };
+  }
+  const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const thNow = () => (th.end || Date.now()) - th.t0;
+  // 每一步的时间（按总时间分配）；返回 [{k, from, to}]（秒）
+  const thPlan = () => { let a = 0; return TH_STEPS.map((s) => { const x = { k: s.k, from: a, to: a + s.f * th.budget }; a = x.to; return x; }); };
+  const secs = (x) => Math.max(3, Math.round(x));
+  function thTick() {
+    if (st.section !== 'think' || th.phase !== 'run') { clearInterval(th.timer); th.timer = null; return; }
+    const el = document.getElementById('thClock'); if (!el) return;
+    const used = thNow(), left = th.budget * 1000 - used;
+    el.textContent = left >= 0 ? mmss(left) : '+' + mmss(-left);
+    el.className = 'th-clock' + (left < 0 ? ' over' : left < 15000 ? ' warn' : '');
+    // 现在应该在哪一步：按时间表亮起那一步
+    const t = used / 1000, cur = thPlan().find((x) => t < x.to) || { k: 'safe', to: th.budget };
+    document.querySelectorAll('[data-thstep]').forEach((b) => b.classList.toggle('now', b.dataset.thstep === cur.k));
+    const nw = document.getElementById('thNow');
+    if (nw) { const s = TH_STEPS.find((x) => x.k === cur.k); nw.innerHTML = left >= 0 ? ZL(`现在应该在：<b>${T(s)}</b>（这一步还剩 ${Math.max(0, Math.ceil(cur.to - t))} 秒）`, `Now: <b>${T(s)}</b> (${Math.max(0, Math.ceil(cur.to - t))} s left for this step)`) : ZL('⏰ 超时了：马上做安全检查，然后走棋！', '⏰ Over time: blunder check now, then move!'); }
+  }
+  function thStart() {
+    const pos = thPick(th.type);
+    if (!pos) return;
+    th.pos = pos; th.phase = 'run'; th.t0 = Date.now(); th.end = 0; th.log = []; th.waste = {}; th.prin = 0; th.played = null; th.verdict = null;
+    th.cs = { s: pos.s, flip: pos.s.turn === 'b', sel: -1, targets: [], marks: {}, last: pos.last };
+    renderThink();
+    clearInterval(th.timer); th.timer = setInterval(thTick, 250); thTick();
+  }
+  function thFinish(san) {
+    th.end = Date.now(); th.phase = 'done'; th.played = san;
+    const okMove = san && th.pos.best.some((a) => norm(a) === norm(san));
+    const rec = { d: Date.now(), kind: th.pos.kind, budget: th.budget, used: th.end - th.t0, steps: th.log.map((x) => x.k), waste: Object.assign({}, th.waste), prin: th.prin || 0, ok: th.pos.kind === 'quiet' ? null : !!okMove, played: san };
+    prog.think.push(rec); if (prog.think.length > 200) prog.think.shift(); saveProg();
+    th.rec = rec;
+    renderThink();
+  }
+  function thAdvice(rec) {
+    const has = (k) => rec.steps.includes(k), out = [];
+    const w = Object.values(rec.waste).reduce((a, b) => a + b, 0);
+    if (!has('opp')) out.push(ZL('❗ 没有先看对方的威胁。他输掉的棋里，很多大错就是从这里开始的。下次第一句话就说：“他想干什么？”', '❗ Didn’t look at the threats first. Many of his big mistakes start here. Next time, first words: “What does he want?”'));
+    else if (rec.steps[0] !== 'opp') out.push(ZL('先看对方、再想自己：顺序可以再调整一下。', 'Look at the opponent first, then at your own ideas.'));
+    if (!has('cand')) out.push(ZL('没有列候选着法：只想到一步就走，容易错过更好的棋。', 'No candidate list: going with the first idea misses better moves.'));
+    if (!has('safe')) out.push(ZL('走之前没有安全检查（走完以后，哪个子没保护？对方能将军或吃子吗？）。这一步只要 5 秒，能防住大部分漏看。', 'No blunder check (after the move, what’s undefended? any checks or captures for him?). Five seconds that prevent most oversights.'));
+    if (rec.kind !== 'quiet' && !has('calc')) out.push(ZL('这一题有强迫着法（将军、吃子），需要第④步计算，他跳过了。', 'This position had forcing moves, so step ④ (calculation) was needed and he skipped it.'));
+    if (rec.kind === 'quiet' && (has('calc') || rec.waste.deep)) out.push(ZL('这是安静局面，不需要深算：定好计划、比较两三步、安全检查，就可以走了。他的时间就是这样被用掉的。', 'Quiet position: no deep calculation needed. Plan, compare two or three moves, blunder check, play. This is where his clock goes.'));
+    if (w >= 3) out.push(ZL(`多余的想法出现了 ${w} 次。把它们指给他看：哪一段可以省掉？`, `${w} wasted stretches. Point them out: which part could he skip?`));
+    if (rec.used > rec.budget * 1000 * 1.5) out.push(ZL('超时很多。用“差不多就选安全的”：两步都不错时，选更安全的那步，别再比了。', 'Well over time. “Close enough? Pick the safe one”: when two moves are both fine, take the safer and stop comparing.'));
+    if (!rec.prin && rec.kind === 'quiet') out.push(ZL('安静局面里没有说出任何棋理。问他：“这个局面兵形是什么样的？哪个子最差？”——计划就是从棋理里来的。', 'No principle named in a quiet position. Ask: “What’s the pawn structure? Which piece is worst?” Plans come from principles.'));
+    if (!out.length) out.push(ZL('👍 流程完整，没有明显多余的想法。下次可以把时间再缩短一点。', '👍 Complete routine with no obvious waste. Try a shorter time next.'));
+    return out;
+  }
+  function thHistory() {
+    const H = prog.think.slice(-10).reverse();
+    if (!H.length) return '';
+    const n = prog.think.length, recent = prog.think.slice(-10);
+    const rate = (k) => pct(recent.filter((r) => r.steps.includes(k)).length / recent.length);
+    const avgW = (recent.reduce((a, r) => a + Object.values(r.waste).reduce((x, y) => x + y, 0), 0) / recent.length).toFixed(1);
+    const prinRate = pct(recent.filter((r) => r.prin).length / recent.length);
+    const onTime = pct(recent.filter((r) => r.used <= r.budget * 1000).length / recent.length);
+    let h = `<h2>${ZL('最近的记录', 'Recent sessions')}</h2><p class="muted">${ZL(`一共练了 ${n} 次。最近 ${recent.length} 次：先看对方威胁 ${rate('opp')} · 列候选 ${rate('cand')} · 安全检查 ${rate('safe')} · 按时完成 ${onTime} · 自己说出棋理 ${prinRate} · 平均多余想法 ${avgW} 次`, `${n} sessions in all. Last ${recent.length}: threats first ${rate('opp')} · candidates ${rate('cand')} · blunder check ${rate('safe')} · on time ${onTime} · named a principle ${prinRate} · avg waste ${avgW}`)}</p>`;
+    h += `<div class="tblwrap"><table class="tbl th-hist"><tr><th>${ZL('日期', 'Date')}</th><th>${ZL('类型', 'Type')}</th><th>${ZL('用时', 'Time')}</th><th>${ZL('说到的步骤', 'Steps said')}</th><th>💡</th><th>${ZL('多余', 'Waste')}</th><th>${ZL('结果', 'Result')}</th></tr>`;
+    const KN = { tac: ZL('战术', 'Tactic'), quiet: ZL('安静', 'Quiet'), nb: ZL('错题', 'Own game') };
+    for (const r of H) {
+      const steps = TH_STEPS.map((s) => (r.steps.includes(s.k) ? s.zh[0] : '·')).join('');
+      h += `<tr><td>${new Date(r.d).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric' })}</td><td>${KN[r.kind]}</td><td class="${r.used > r.budget * 1000 ? 'bad' : ''}">${mmss(r.used)} / ${mmss(r.budget * 1000)}</td><td class="mono">${steps}</td><td>${r.prin || 0}</td><td>${Object.values(r.waste).reduce((a, b) => a + b, 0)}</td><td>${r.ok == null ? '–' : r.ok ? '✅' : '❌'}</td></tr>`;
+    }
+    return h + '</table></div>';
+  }
+  function renderThink() {
+    let h = `<h1>${ZL('出声思考：限时练习', 'Think aloud: timed drill')}</h1>`;
+    if (th.phase === 'setup') {
+      h += `<p>${ZL('看一个局面，<b>边想边把想的内容说出来</b>，时间到之前走出一步。爸爸不用懂棋：他每说到下面的一步，就点一下那个按钮（按他说的顺序点）；听到多余的想法，就点下面的红色按钮。做完以后，app 会告诉你们：他漏了哪一步、时间花在了哪里。', 'Look at a position and <b>say your thoughts out loud</b>, then make a move before time runs out. Dad doesn’t need to know chess: each time 一位 1600 分学生says one of the steps below, tap it (in the order he says them); tap a red button whenever you hear wasted thinking. Afterwards the app shows which steps he skipped and where the time went.')}</p>`;
+      h += `<div class="box tip">${ZL('有三种局面混在一起：<b>有战术的</b>、<b>没有战术的安静局面</b>、<b>他自己输掉的棋</b>。他不知道这一题是哪一种，跟实战一样。安静局面里还在深算，就是浪费时间最多的地方。', 'Three kinds are mixed: <b>tactical</b>, <b>quiet (no tactic)</b>, and <b>his own lost games</b>. He doesn’t know which, just like a real game. Deep calculation in a quiet position is the biggest time sink.')}</div>`;
+      const types = [['mix', ZL('混合（推荐）', 'Mixed (recommended)')], ['quiet', ZL('只要安静局面', 'Quiet only')], ['tac', ZL('只要战术', 'Tactics only')]];
+      if (LESSONS['ev-notebook'] || LESSONS['el-notebook'] || LESSONS['ev-otb-notebook']) types.push(['nb', ZL('只要错题本', 'Own games only')]);
+      h += `<div class="btns">${ZL('局面：', 'Positions: ')}${types.map(([k, l]) => `<button data-thtype="${k}" class="${th.type === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      h += `<div class="btns">${ZL('每步时间：', 'Time per move: ')}${[30, 60, 90, 120, 180].map((s) => `<button data-thbud="${s}" class="${th.budget === s ? 'on' : ''}">${s < 60 ? s + ZL(' 秒', 's') : s / 60 + ZL(' 分钟', ' min')}</button>`).join('')}</div>`;
+      h += `<p class="muted">${ZL('参考：15+10 的快棋，平均每步大约 30–40 秒，关键的几步可以用 2–3 分钟。先从 90 秒开始，流程熟了再缩短。', 'Guide: in 15+10 rapid the average is ~30–40 s per move, with 2–3 min for a few critical moves. Start at 90 s and shorten once the routine is smooth.')}</p>`;
+      h += `<div class="btns"><button class="pri big" data-thgo="1">▶ ${ZL('开始', 'Start')}</button></div>`;
+      h += thHistory();
+    } else {
+      const P = th.pos, side = P.s.turn === 'w' ? ZL('白', 'White') : ZL('黑', 'Black');
+      h += `<div class="th-top"><span class="th-side">${ZL(`轮到${side}走`, `${side} to move`)}${P.last ? ZL('（黄色是对方刚走的一步）', ' (yellow = his last move)') : ''}</span><span id="thClock" class="th-clock">${th.phase === 'done' ? mmss(th.rec.used) : ''}</span></div>`;
+      h += `<div class="th-grid"><div>${miniBoard(th.cs, th.phase === 'run')}</div><div class="th-dad">`;
+      if (th.phase === 'run') {
+        h += `<div id="thNow" class="th-now"></div><div class="th-h">${ZL('爸爸：他说到哪一步就点哪一步（后面是这一步最多用几秒）', 'Dad: tap each step as he says it (max seconds per step)')}</div><div class="th-steps">`;
+        h += TH_STEPS.map((s) => { const n = th.log.filter((x) => x.k === s.k).length; return `<button data-thstep="${s.k}" class="${n ? 'on' : ''}">${T(s)} <i>≤${secs(s.f * th.budget)}${ZL('秒', 's')}</i>${n ? ` <small>${mmss(th.log.find((x) => x.k === s.k).t)}</small>` : ''}</button>`; }).join('');
+        h += `</div><div class="th-good"><button data-thprin="1">💡 ${ZL('他自己说出了一条棋理', 'He named a principle himself')}${th.prin ? ` <b>×${th.prin}</b>` : ''}</button></div>`;
+        h += `<div class="th-h">${ZL('听到多余的想法就点', 'Tap when you hear wasted thinking')}</div><div class="th-waste">`;
+        h += TH_WASTE.map((w) => `<button data-thwaste="${w.k}">${T(w)}${th.waste[w.k] ? ` <b>×${th.waste[w.k]}</b>` : ''}</button>`).join('');
+        h += `</div><p class="muted">${ZL('双方都没有将军、吃子、威胁可走 → 是安静局面，<b>跳过④</b>，做完⑤检查就走棋。他想好了，就在棋盘上走出那一步，计时自动停止。', 'No checks, captures or threats for either side → quiet position: <b>skip ④</b>, do the ⑤ check and move. When he decides, he plays the move on the board and the clock stops.')}</p><div class="btns"><button data-thstop="1">${ZL('不走了，直接看结果', 'Stop and see result')}</button></div>`;
+      } else {
+        const r = th.rec;
+        h += `<div class="th-res"><div class="th-h">${ZL('思考流程（按他说的顺序）', 'His thinking, in order')}</div><ol class="th-flow">`;
+        if (!th.log.length) h += `<li class="muted">${ZL('（没有点任何步骤）', '(no steps tapped)')}</li>`;
+        th.log.forEach((x) => { if (x.k === 'prin') { h += `<li class="g"><span class="mono">${mmss(x.t)}</span> 💡 ${ZL('自己说出了一条棋理', 'named a principle himself')}</li>`; return; } const s = TH_STEPS.find((y) => y.k === x.k), w = TH_WASTE.find((y) => y.k === x.k); h += `<li class="${w ? 'w' : ''}"><span class="mono">${mmss(x.t)}</span> ${w ? '✗ ' : ''}${T(s || w)}</li>`; });
+        h += `<li><span class="mono">${mmss(r.used)}</span> ${r.played ? ZL(`走了 <b>${esc(r.played)}</b>`, `played <b>${esc(r.played)}</b>`) : ZL('没有走', 'no move')}</li></ol>`;
+        // 每一步实际用了几秒（从上一次点按钮到这一次），和时间表比
+        let prev = 0; const dur = [];
+        th.log.forEach((x) => { const s = TH_STEPS.find((y) => y.k === x.k); if (s && !dur.some((d) => d.s === s)) dur.push({ s, sec: (x.t - prev) / 1000 }); prev = x.t; });
+        if (dur.length) {
+          h += `<div class="th-h">${ZL('每一步用了多久', 'Time per step')}</div><div class="th-dur">`;
+          for (const d of dur) { const lim = secs(d.s.f * r.budget), over = d.sec > lim * 1.5; h += `<div class="${over ? 'bad' : ''}"><span>${T(d.s)}</span><b>${Math.round(d.sec)}${ZL('秒', 's')}</b><small>/ ${lim}${ZL('秒', 's')}${over ? ZL(' 太久', ' too long') : ''}</small></div>`; }
+          h += `<div class="last"><span>${ZL('最后一步到走棋', 'Last step → move')}</span><b>${Math.round((r.used - prev) / 1000)}${ZL('秒', 's')}</b></div></div>`;
+        }
+        const missed = TH_STEPS.filter((s) => !r.steps.includes(s.k) && !(s.k === 'calc' && r.kind === 'quiet'));
+        if (missed.length) h += `<p>${ZL('漏掉的步骤：', 'Skipped: ')}${missed.map((s) => `<span class="th-miss">${T(s)}</span>`).join(' ')}</p>`;
+        h += `<p>${ZL('用时', 'Time')} <b class="${r.used > r.budget * 1000 ? 'bad' : ''}">${mmss(r.used)}</b> / ${mmss(r.budget * 1000)}</p>`;
+        const best = P.best.join(ZL('、', ', '));
+        if (P.kind === 'quiet') h += `<p>${ZL('这是<b>安静局面</b>（没有战术）。课里演示的计划走法：', 'This was a <b>quiet position</b> (no tactic). The lesson’s plan move: ')}<b>${esc(best)}</b>。${P.ref}${P.lid ? ` <a href="#${P.lid}">${ZL('看那一课', 'See the lesson')} →</a>` : ''}</p><p class="muted">${ZL('安静局面里，走一步合理的计划着法就够了，不一定要和推荐的一样。', 'In a quiet position any sensible plan move is fine; it needn’t match.')}</p>`;
+        else h += `<p>${r.ok ? '✅ ' : '❌ '}${P.kind === 'tac' ? ZL('这一题<b>有战术</b>。', 'This one <b>had a tactic</b>. ') : ZL('这是<b>他自己输掉的棋</b>。', 'This was <b>from his own lost game</b>. ')}${ZL('最好的一步：', 'Best move: ')}<b>${esc(best)}</b>${P.url ? ` · <a href="${P.url}" target="_blank" rel="noopener">${P.ref}</a>` : P.lid ? ` · <a href="#${P.lid}">${ZL('错题本', 'Notebook')}</a>` : ''}</p>`;
+        h += `<div class="box key"><ul>${thAdvice(r).map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
+        h += `<div class="btns"><button class="pri" data-thgo="1">${ZL('下一题', 'Next position')} →</button><button data-thset="1">${ZL('改设置 / 看记录', 'Settings / history')}</button></div>`;
+        h += '</div>';
+      }
+      h += '</div></div>';
+    }
+    $('#lesson').innerHTML = h;
+    if (th.phase === 'run') thTick();
+  }
+  function thClick(e) {
+    const ty = e.target.closest('[data-thtype]'); if (ty) { th.type = prog.thinkType = ty.dataset.thtype; saveProg(); renderThink(); return true; }
+    const bd = e.target.closest('[data-thbud]'); if (bd) { th.budget = prog.thinkBudget = +bd.dataset.thbud; saveProg(); renderThink(); return true; }
+    if (e.target.closest('[data-thgo]')) { thStart(); return true; }
+    if (e.target.closest('[data-thset]')) { th.phase = 'setup'; renderThink(); return true; }
+    if (th.phase !== 'run') return false;
+    const sp = e.target.closest('[data-thstep]'); if (sp) { th.log.push({ k: sp.dataset.thstep, t: thNow() }); renderThink(); return true; }
+    if (e.target.closest('[data-thprin]')) { th.prin = (th.prin || 0) + 1; th.log.push({ k: 'prin', t: thNow() }); renderThink(); return true; }
+    const wb = e.target.closest('[data-thwaste]'); if (wb) { const k = wb.dataset.thwaste; th.waste[k] = (th.waste[k] || 0) + 1; th.log.push({ k, t: thNow() }); renderThink(); return true; }
+    if (e.target.closest('[data-thstop]')) { thFinish(null); return true; }
+    const sq = e.target.closest('[data-msq]');
+    if (sq) { const mv = tapSquare(th.cs, +sq.dataset.msq); if (mv) thFinish(mv.san); else renderThink(); return true; }
+    return false;
+  }
+  // 小棋盘上点子走棋：先点自己的子，再点目标格；走成一步就返回这步棋
+  function tapSquare(cs, sq) {
+    const hit = cs.targets.filter((x) => x.to === sq);
+    if (hit.length) {
+      const m = hit.find((x) => !x.promo || x.promo.toLowerCase() === 'q') || hit[0];
+      const san = E.san(cs.s, m), before = cs.s;
+      cs.s = E.makeMove(cs.s, m); cs.last = m; cs.sel = -1; cs.targets = [];
+      return { m, san, before, after: cs.s };
+    }
+    const p = cs.s.b[sq];
+    if (p && (p === p.toUpperCase() ? 'w' : 'b') === cs.s.turn) { cs.sel = sq; cs.targets = E.legalMoves(cs.s).filter((x) => x.from === sq); }
+    else { cs.sel = -1; cs.targets = []; }
+    return null;
+  }
+
+
+  for (const lid of ['ev-time', 'p-routine', 'p-think']) if (LESSONS[lid]) LESSONS[lid].blocks.push({ t: 'tip', html: { zh: '⏱ <b>练起来</b>：<a href="#think">出声思考限时练习 →</a> 边想边说，爸爸按顺序点他说到的步骤，每一步都有时间，看他漏了哪一步、时间花在了哪里。', en: '⏱ <b>Practise it</b>: <a href="#think">timed think-aloud drill →</a> 一位 1600 分学生thinks out loud, Dad taps each step he says; every step has a time limit, showing what he skipped and where the time went.' } });
+
+  /* ---------- 赛后复盘：先自己想、再开引擎，填一张固定格式的复盘表；可以复制给老师 ---------- */
+  prog.reviews = prog.reviews || [];
+  const PG_TYPES = [
+    ['threat', '漏看对方威胁', 'Missed his threat'], ['hang', '子走到被吃的地方 / 数错', 'Hung a piece / miscounted'], ['calc', '计算错了', 'Miscalculated'],
+    ['plan', '没有计划 / 计划不对', 'No plan / wrong plan'], ['convert', '赢棋没赢下来', 'Failed to convert'], ['endgame', '残局技术', 'Endgame technique'],
+    ['opening', '开局不熟', 'Opening knowledge'], ['time', '时间紧张', 'Time trouble'], ['mood', '着急 / 心态', 'Rushed / mindset'],
+  ];
+  const pgT = (k) => { const x = PG_TYPES.find((y) => y[0] === k); return x ? (lang === 'zh' ? x[1] : x[2]) : ''; };
+  const pg = { edit: null };
+  // 高质量复盘的六条标准（保存后打分）
+  const PG_Q = [
+    ['mine', '每个关键时刻都写了“我当时想了什么”（开引擎之前写）', 'Every key moment has “what I thought” (written before the engine)'],
+    ['why', '写的是“为什么错”（错误类型），不只是“应该走哪步”', 'Says WHY it went wrong (error type), not just the right move'],
+    ['pr', '每个错误都连到一条棋理或口诀', 'Every mistake is linked to a principle or rhyme'],
+    ['opp', '至少一个关键时刻写了对方的想法或对方的威胁', 'At least one moment notes the opponent’s idea or threat'],
+    ['good', '写了一条自己下得好的地方', 'Names one thing done well'],
+    ['act', '一句话教训是下次能做的动作（不是“要小心”）', 'The lesson is an action for next time (not just “be careful”)'],
+  ];
+  function pgScore(r) {
+    const ms = r.moments.filter((m) => m.move || m.mine || m.engine);
+    const ok = {
+      mine: ms.length >= 2 && ms.every((m) => (m.mine || '').trim().length >= 6),
+      why: ms.length >= 1 && ms.every((m) => m.type),
+      pr: ms.length >= 1 && ms.every((m) => (m.pr || '').trim()),
+      opp: ms.some((m) => /他|对方|对手|威胁|opponent|threat|he /i.test((m.mine || '') + (m.engine || ''))),
+      good: (r.good || '').trim().length >= 4,
+      act: (r.lesson || '').trim().length >= 8 && !/^(要|下次)?(更)?小心|^be careful/i.test((r.lesson || '').trim()),
+    };
+    return { ok, n: Object.values(ok).filter(Boolean).length };
+  }
+  const blankReview = () => ({ id: Date.now(), date: new Date().toISOString().slice(0, 10), event: '', opp: '', color: 'w', result: '', opening: '', book: '', link: '', clock: '', moments: [{}, {}, {}], good: '', lesson: '', rhyme: '', ask: '' });
+  function pgText(r) {
+    const L1 = [];
+    const res = { '1': ZL('赢', 'win'), '0.5': ZL('和', 'draw'), '0': ZL('输', 'loss') }[r.result] || '';
+    L1.push(`${r.date} ${r.event || ''} ${ZL('对', 'vs')} ${r.opp || '?'}（${r.color === 'w' ? ZL('执白', 'White') : ZL('执黑', 'Black')}，${res}）`);
+    if (r.link) L1.push(r.link);
+    if (r.opening) L1.push(`${ZL('开局', 'Opening')}：${r.opening}${r.book ? ZL(`（准备走到第 ${r.book} 步）`, ` (prep to move ${r.book})`) : ''}`);
+    if (r.clock) L1.push(`${ZL('用时', 'Clock')}：${r.clock}`);
+    r.moments.forEach((m, i) => {
+      if (!m.move && !m.mine) return;
+      L1.push('', `${ZL('关键时刻', 'Key moment')} ${i + 1}${m.move ? ZL(`（第 ${m.move} 步）`, ` (move ${m.move})`) : ''}${m.type ? ' · ' + pgT(m.type) : ''}`);
+      if (m.mine) L1.push(`  ${ZL('我当时想', 'My thinking')}：${m.mine}`);
+      if (m.engine) L1.push(`  ${ZL('引擎说', 'Engine')}：${m.engine}`);
+      if (m.pr) L1.push(`  ${ZL('相关棋理', 'Principle')}：${m.pr}`);
+    });
+    if (r.good) L1.push('', `${ZL('下得好的地方', 'What went well')}：${r.good}`);
+    if (r.lesson) L1.push(`${ZL('一句话教训', 'Lesson in one line')}：${r.lesson}`);
+    if (r.rhyme) L1.push(`${ZL('下次想起哪一句口诀', 'Rhyme to recall next time')}：${r.rhyme}`);
+    if (r.ask) L1.push('', `${ZL('想问老师', 'Questions for the teacher')}：${r.ask}`);
+    return L1.join('\n');
+  }
+  function renderPostgame() {
+    let h = `<h1>${ZL('赛后复盘', 'Post-game review')}</h1>`;
+    h += `<div class="box key">${ZL('<b>复盘五步（每盘慢棋和线下比赛都做）</b><br>① <b>当天、开引擎之前</b>：在 chess.com 输入棋谱，在 2–3 个关键时刻写下“我当时想了什么、为什么没走别的”。<b>这一步最重要</b>：先开引擎，就只会看答案，看不到自己的想法哪里出了问题。<br>② <b>再开引擎</b>：只看那几个关键时刻和引擎标出的大错，对比自己当时的想法。<br>③ <b>填下面这张表</b>（10 分钟）：每个关键时刻选一个错误类型、写一条相关的棋理。<br>④ <b>一句话教训</b> + 下次比赛想起哪一句口诀（写到赛前口诀里去念）。<br>⑤ 需要的话，点“复制给老师”，连同 chess.com 链接一起发。最多问老师两个问题，问得越具体，老师越好回答。', '<b>Five review steps (every slow or OTB game)</b><br>① <b>Same day, before the engine</b>: enter the game on chess.com and, at 2–3 key moments, write what you thought and why you rejected the alternatives. <b>This matters most</b>: with the engine first you only see answers, never where your own thinking went wrong.<br>② <b>Then the engine</b>: look only at those moments and the big mistakes it flags; compare with what you thought.<br>③ <b>Fill in this form</b> (10 minutes): one error type and one related principle per key moment.<br>④ <b>One-line lesson</b> + which rhyme to recall next game (add it to your pre-game reading).<br>⑤ If needed, tap “Copy for teacher” and send it with the chess.com link. Ask at most two questions; specific questions get useful answers.')}</div>`;
+    h += `<details class="pgq"><summary>${ZL('✅ 怎样才算高质量的复盘（六条标准）', '✅ What makes a high-quality review (six standards)')}</summary><ol>${PG_Q.map(([, z, e]) => `<li>${ZL(z, e)}</li>`).join('')}</ol><p class="muted">${ZL('关键时刻怎么找：引擎标出的最大的错 + 自己觉得最难、想得最久的地方。大错往往在<b>早几步</b>就开始了（转折点），不要只看最后丢子的那一步。教训要写成动作：不写“要小心”，写“对方走完先问他想干什么”“领先时先换子”。', 'Finding key moments: the engine’s biggest error + where you found it hardest or thought longest. The real turning point is often <b>a few moves earlier</b> than the piece that dropped. Write lessons as actions: not “be careful” but “after his move, ask what he wants” or “when ahead, trade pieces”.')}</p></details>`;
+    h += `<details class="pgq"><summary>${ZL('🔎 为什么要“找第一错”', '🔎 Why look for the first mistake')}</summary><p>${ZL('一盘输棋里常常有好几个错，但它们不一样重要。<b>第一个错</b>是局面从“还行”变成“变坏”的那一步（转折点）；后面的错多半是它的结果：局面已经难受、心里着急、时间也不够了，越走越乱。<br>① <b>价值最大</b>：如果第一个错没犯，后面那些错根本不会出现。<br>② <b>原因最真实</b>：犯第一个错时还很冷静，所以它反映的是真正的弱点（漏看、计划、残局知识），而不是慌乱。<br>③ <b>最容易找到规律</b>：每盘只记一个错，几盘以后就能看出同一类错反复出现，那就是要练的东西。<br>注意：第一个错不一定是丢子的那一步，常常早几步就开始了。开引擎时，看胜率曲线<b>第一次明显往下掉</b>的地方。', 'A lost game usually has several mistakes, but they are not equally important. The <b>first one</b> is where the position turned from fine to bad (the turning point); later mistakes are mostly its consequences: a worse position, nerves, less time, so things snowball.<br>① <b>Most valuable</b>: without the first mistake, the later ones never happen.<br>② <b>Most honest</b>: he was still calm, so it shows a real weakness (oversight, plan, endgame knowledge), not panic.<br>③ <b>Easiest to find patterns</b>: one mistake per game, and after a few games the repeating type stands out; that is what to train.<br>Note: the first mistake is often a few moves before the piece actually dropped. With the engine on, look for where the evaluation graph <b>first clearly drops</b>.')}</p></details>`;
+    h += `<details class="pgq"><summary>${ZL('🎯 怎么知道他真的学会了（四个层次）', '🎯 How to know it is really learned (four levels)')}</summary><ol><li>${ZL('<b>讲得出</b>：能用自己的话把这个错误和对应的棋理讲给爸爸听（课后的“讲给爸爸听”★）。', '<b>Can explain</b>: tells Dad the mistake and the principle in his own words (the ★ “explain to Dad”).')}</li><li>${ZL('<b>认得出</b>：一周、一个月以后再看到这个局面，还能走对（下面每个关键时刻贴上 FEN 和引擎的好棋，它就会进“复习”，按遗忘曲线再考他）。', '<b>Recognises it</b>: finds the right move in the same position a week and a month later (paste the FEN and engine move below and it joins Review on the forgetting curve).')}</li><li>${ZL('<b>用得上</b>：在没有提示的局面里自己想到它：出声思考练习里的 💡“自己说出了一条棋理”。', '<b>Uses it unprompted</b>: brings it up in unlabelled positions: the 💡 “named a principle himself” in the think-aloud drill.')}</li><li>${ZL('<b>不再犯</b>：同一类错误在后面的复盘里越来越少（下面的“最常见的错误”），每 1–2 个月重新跑一次对局分析，看那一类大失误的比例有没有降下来。', '<b>Stops recurring</b>: that error type shrinks in later reviews (“most common errors” below); every 1–2 months re-run the game analysis to see if its share of big mistakes falls.')}</li></ol></details>`;
+    if (pg.edit) {
+      const r = pg.edit, v = (x) => esc(x || '');
+      const inp = (k, ph, w) => `<input data-pgf="${k}" value="${v(r[k])}" placeholder="${ph}" ${w ? `style="width:${w}"` : ''}>`;
+      h += `<div class="pgform"><div class="pgrow">${inp('date', 'YYYY-MM-DD', '9em')}${inp('event', ZL('比赛名称', 'Event'))}${inp('opp', ZL('对手', 'Opponent'))}</div>`;
+      h += `<div class="pgrow"><select data-pgf="color"><option value="w" ${r.color === 'w' ? 'selected' : ''}>${ZL('执白', 'White')}</option><option value="b" ${r.color === 'b' ? 'selected' : ''}>${ZL('执黑', 'Black')}</option></select><select data-pgf="result"><option value="">${ZL('结果', 'Result')}</option>${[['1', ZL('赢', 'Win')], ['0.5', ZL('和', 'Draw')], ['0', ZL('输', 'Loss')]].map(([x, l]) => `<option value="${x}" ${r.result === x ? 'selected' : ''}>${l}</option>`).join('')}</select>${inp('opening', ZL('开局（例如：卡塔兰，封闭变化）', 'Opening (e.g. Catalan, closed)'))}${inp('book', ZL('准备走到第几步', 'Prep to move #'), '9em')}</div>`;
+      h += `<div class="pgrow">${inp('link', ZL('chess.com 棋谱链接', 'chess.com game link'))}${inp('clock', ZL('用时：最长想了几分钟、在第几步；最后剩多少时间', 'Clock: longest think and where; time left at the end'))}</div>`;
+      r.moments.forEach((m, i) => {
+        h += `<div class="pgm"><b>${ZL('关键时刻', 'Key moment')} ${i + 1}</b><div class="pgrow"><input data-pgm="${i}|move" value="${v(m.move)}" placeholder="${ZL('第几步', 'Move #')}" style="width:6em"><select data-pgm="${i}|type"><option value="">${ZL('错误类型', 'Error type')}</option>${PG_TYPES.map(([k]) => `<option value="${k}" ${m.type === k ? 'selected' : ''}>${pgT(k)}</option>`).join('')}</select><input data-pgm="${i}|pr" value="${v(m.pr)}" placeholder="${ZL('相关棋理（例如：先看对方威胁）', 'Related principle')}" list="pgPr"></div>`;
+        h += `<textarea data-pgm="${i}|mine" rows="2" placeholder="${ZL('① 开引擎之前写：我当时想了什么？为什么没走别的？', '① Before the engine: what did I think? Why not the alternatives?')}">${v(m.mine)}</textarea><textarea data-pgm="${i}|engine" rows="2" placeholder="${ZL('② 开引擎之后写：引擎的好棋是什么？我漏了什么？', '② After the engine: its move? What did I miss?')}">${v(m.engine)}</textarea><div class="pgrow"><input data-pgm="${i}|fen" value="${v(m.fen)}" placeholder="${ZL('（可选）这个局面的 FEN：chess.com 分析页 → 分享 → FEN', '(optional) FEN of this position: chess.com analysis → Share → FEN')}"><input data-pgm="${i}|best" value="${v(m.best)}" placeholder="${ZL('引擎的好棋，例如 Nf5', 'Engine move, e.g. Nf5')}" style="width:9em"></div></div>`;
+      });
+      h += `<div class="btns"><button data-pgadd="1">+ ${ZL('再加一个关键时刻', 'Add a key moment')}</button></div>`;
+      h += `<textarea data-pgf="good" rows="2" placeholder="${ZL('这盘我下得好的地方（一定要写一条）', 'What I did well (always write one)')}">${v(r.good)}</textarea>`;
+      h += `<textarea data-pgf="lesson" rows="2" placeholder="${ZL('一句话教训', 'Lesson in one line')}">${v(r.lesson)}</textarea>`;
+      h += `<input data-pgf="rhyme" value="${v(r.rhyme)}" placeholder="${ZL('下次比赛想起哪一句口诀', 'Which rhyme to recall next time')}">`;
+      h += `<textarea data-pgf="ask" rows="2" placeholder="${ZL('想问老师的问题（最多两个，要具体，例如：第 23 步我应该换后吗？）', 'Questions for the teacher (max two, specific: “should I have traded queens on move 23?”)')}">${v(r.ask)}</textarea>`;
+      const names = Object.values(window.PRINCIPLES || {}).flat().map((p) => T({ zh: p.zh[0], en: p.en[0] }));
+      h += `<datalist id="pgPr">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>`;
+      h += `<div class="btns"><button class="pri" data-pgsave="1">${ZL('保存', 'Save')}</button><button data-pgcopy="1">📋 ${ZL('复制给老师', 'Copy for teacher')}</button><button data-pgcancel="1">${ZL('取消', 'Cancel')}</button></div><div id="pgMsg" class="muted"></div></div>`;
+    } else {
+      h += `<div class="btns"><button class="pri big" data-pgnew="1">+ ${ZL('新的复盘', 'New review')}</button></div>`;
+      const R = prog.reviews.slice().reverse();
+      if (R.length) {
+        // 看规律：所有复盘里最常见的错误类型
+        const cnt = {}; prog.reviews.forEach((r) => r.moments.forEach((m) => { if (m.type) cnt[m.type] = (cnt[m.type] || 0) + 1; }));
+        const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+        if (top.length) h += `<h2>${ZL('最常见的错误（来自所有复盘）', 'Most common errors (all reviews)')}</h2><div class="mrows">${top.map(([k, n]) => `<div class="mrow"><span class="mn">${esc(pgT(k))}</span><span class="mbar"><i class="l3" style="flex:${n}"></i><i style="flex:${Math.max(0, top[0][1] - n)}"></i></span><span class="mc">${n}</span></div>`).join('')}</div><p class="muted">${ZL('最多的那一类，就是下一周最该练的。', 'The top row is next week’s training focus.')}</p>`;
+        h += `<h2>${ZL('复盘记录', 'Reviews')}</h2><ul class="pglist">${R.map((r) => `<li><a href="#postgame" data-pgopen="${r.id}">${esc(r.date)} · ${esc(r.event || '')} ${ZL('对', 'vs')} ${esc(r.opp || '?')} · ${r.result === '1' ? ZL('赢', 'W') : r.result === '0' ? ZL('输', 'L') : r.result === '0.5' ? ZL('和', 'D') : ''}</a>${(() => { const q = pgScore(r); return ` <span class="pgstar" title="${ZL('复盘质量', 'Review quality')}">${'★'.repeat(q.n)}${'☆'.repeat(6 - q.n)}</span>`; })()}${r.lesson ? `<br><span class="muted">💡 ${esc(r.lesson)}</span>` : ''}${(() => { const q = pgScore(r); const miss = PG_Q.filter(([k]) => !q.ok[k]); return miss.length ? `<br><span class="muted">${ZL('还可以补：', 'Could add: ')}${miss.map(([, z, e]) => ZL(z, e)).join(ZL('；', '; '))}</span>` : ''; })()}</li>`).join('')}</ul>`;
+      } else h += `<p class="muted">${ZL('还没有复盘记录。下完下一盘慢棋，就来写第一张。', 'No reviews yet. After your next slow game, write the first one here.')}</p>`;
+      h += `<p class="muted">${ZL('复盘记录只存在这台设备的浏览器里；“复制给老师”可以把一盘的复盘变成文字发出去。', 'Reviews are stored in this browser only; “Copy for teacher” turns one review into text you can send.')}</p>`;
     }
     $('#lesson').innerHTML = h;
   }
-  function grade(g) {
-    const c = rv.queue.shift();
-    const s = prog.cards[c.key] || { ivl: 0 };
-    if (g === 0) { s.ivl = 0; s.due = Date.now() + DAY; rv.queue.splice(Math.min(3, rv.queue.length), 0, c); }
-    else if (g === 1) { s.ivl = Math.max(1, Math.round((s.ivl || 1) * 1.3)); s.due = Date.now() + s.ivl * DAY; }
-    else { s.ivl = s.ivl ? Math.round(s.ivl * 2.5) : 3; s.due = Date.now() + s.ivl * DAY; }
-    prog.cards[c.key] = s; saveProg();
-    rv.flipped = false; renderReview(); renderTabs();
+  function pgClick(e) {
+    if (e.target.closest('[data-pgnew]')) { pg.edit = blankReview(); renderPostgame(); return true; }
+    const op = e.target.closest('[data-pgopen]'); if (op) { e.preventDefault(); const r = prog.reviews.find((x) => String(x.id) === op.dataset.pgopen); if (r) { pg.edit = JSON.parse(JSON.stringify(r)); renderPostgame(); } return true; }
+    if (e.target.closest('[data-pgcancel]')) { pg.edit = null; renderPostgame(); return true; }
+    if (e.target.closest('[data-pgadd]')) { pg.edit.moments.push({}); renderPostgame(); return true; }
+    if (e.target.closest('[data-pgsave]')) {
+      const i = prog.reviews.findIndex((x) => x.id === pg.edit.id);
+      if (i >= 0) prog.reviews[i] = pg.edit; else prog.reviews.push(pg.edit);
+      saveProg(); pg.edit = null; CARDS = null; rv.queue = null; renderPostgame(); renderTabs(); return true;
+    }
+    if (e.target.closest('[data-pgcopy]')) {
+      const txt = pgText(pg.edit), msg = document.getElementById('pgMsg');
+      const done = () => { if (msg) msg.textContent = ZL('已复制，可以粘贴到微信或邮件里发给老师。', 'Copied: paste it into a message to the teacher.'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done, () => { if (msg) msg.innerHTML = `<textarea rows="8" style="width:100%">${esc(txt)}</textarea>`; });
+      else if (msg) msg.innerHTML = `<textarea rows="8" style="width:100%">${esc(txt)}</textarea>`;
+      return true;
+    }
+    return false;
   }
+  function pgInput(e) {
+    if (!pg.edit) return;
+    const f = e.target.dataset.pgf, m = e.target.dataset.pgm;
+    if (f) pg.edit[f] = e.target.value;
+    if (m) { const [i, k] = m.split('|'); pg.edit.moments[+i][k] = e.target.value; }
+  }
+  $('#lesson').addEventListener('input', (e) => { if (st.section === 'postgame') pgInput(e); });
+  $('#lesson').addEventListener('change', (e) => { if (st.section === 'postgame') pgInput(e); });
+
 
   /* ---------- 交叉链接：提到别的概念时自动链接过去 ---------- */
   const XR = (() => {
@@ -525,9 +1252,9 @@
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     const sg = e.target.closest('[data-sec-go]'); if (sg) return showSpecial(sg.dataset.secGo);
     if (e.target.closest('[data-review]')) return showSpecial('review');
-    if (e.target.closest('[data-review-all]')) return renderReview(true);
-    if (e.target.closest('[data-flip]')) { rv.flipped = true; return renderReview(); }
-    const gr = e.target.closest('[data-grade]'); if (gr) return grade(+gr.dataset.grade);
+    if (st.section === 'review' && !st.lesson && rvClick(e)) return;
+    if (st.section === 'think' && !st.lesson && thClick(e)) return;
+    if (st.section === 'postgame' && !st.lesson && pgClick(e)) return;
     const wy = e.target.closest('[data-why]');
     if (wy) {
       const [lid, k] = wy.dataset.why.split('|');
@@ -542,6 +1269,8 @@
       return;
     }
     if (e.target.closest('[data-pgquiz]')) { st.quizMode = !st.quizMode; return renderPregame(); }
+    const pj = e.target.closest('[data-pgjump]');
+    if (pj) { e.preventDefault(); const card = document.querySelector(`[data-pgcard="${pj.dataset.pgjump}"]`); if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 2600); } return; }
     const pc = e.target.closest('[data-pgcard]');
     if (pc && !e.target.closest('a') && st.quizMode) { pc.querySelectorAll('.hid').forEach((x) => x.classList.remove('hid')); return; }
     const ma = e.target.closest('[data-mmall]');
@@ -1014,6 +1743,8 @@
     kingsideAttack: ['王翼进攻', 'Kingside attack'], opening: ['开局', 'Opening'], pawnEndgame: ['兵残局', 'Pawn endgame'], rookEndgame: ['车残局', 'Rook endgame'],
     zugzwang: ['楚茨文克', 'Zugzwang'], promotion: ['升变', 'Promotion'], middlegame: ['中局', 'Middlegame'], endgame: ['残局', 'Endgame'], short: ['短', 'Short'], long: ['长', 'Long'],
     capturingDefender: ['消除保护', 'Remove the defender'], xRayAttack: ['X 光', 'X-ray'], interference: ['拦截', 'Interference'], clearance: ['腾挪', 'Clearance'],
+    'pr:kingCenter': ['王留在中心被罚', 'King stuck in the centre'], 'pr:activeKing': ['残局王出动', 'Active king'], 'pr:passedPush': ['推通路兵', 'Push the passed pawn'],
+    'pr:rook7': ['车上第七横线', 'Rook to the 7th'], 'pr:early': ['开局前 12 步', 'First 12 moves'], 'pr:longDiag': ['大斜线', 'Long diagonal'],
     attackingF2F7: ['攻击 f7/f2', 'Attacking f7/f2'], exposedKing: ['暴露的王', 'Exposed king'], hookMate: ['钩子杀', 'Hook mate'], dovetailMate: ['燕尾杀', 'Dovetail mate'],
     doubleBishopMate: ['双象杀', 'Two-bishop mate'], advancedPawn: ['推进的兵', 'Advanced pawn'], bishopEndgame: ['象残局', 'Bishop endgame'], knightEndgame: ['马残局', 'Knight endgame'],
     queenEndgame: ['后残局', 'Queen endgame'], queenRookEndgame: ['后车残局', 'Queen & rook endgame'], underPromotion: ['底升变', 'Underpromotion'], enPassant: ['吃过路兵', 'En passant'],

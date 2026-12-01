@@ -12,7 +12,7 @@
       chapters: [
         { name: Z('来自他最近 9 个月的 114 局 rapid', 'From his last 9 months: 114 rapid games'), topics: topics(['ev-notebook']) },
         { name: Z('① 时间紧张时出错（60% 的大失误，13 局超时）', '① Mistakes in time trouble (60% of big mistakes, 13 losses on time)'), topics: topics(['ev-time', 'p-routine', 'pc-catalan', 'pc-kan', 'pc-carokann', 'pz-mix']) },
-        { name: Z('② 赢棋没赢下来（27% 的大失误）', '② Throwing away won positions (27% of big mistakes)'), topics: topics(['pzl-pr-defense', 'pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
+        { name: Z('② 赢棋没赢下来（27% 的大失误）', '② Throwing away won positions (27% of big mistakes)'), topics: topics(['pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
         { name: Z('③ 残局（一半的大失误）', '③ Endgames (half the big mistakes)'), topics: topics(['pr-endgame', 'e-active-king', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'pz-pawn-end', 'pz-rook-end']) },
         { name: Z('④ 漏看威胁、子走到被吃的格子（17%）', '④ Missed threats, pieces left en prise (17%)'), topics: topics(['p-think', 'p-count', 'pz-hanging', 'pz-mate', 'pzl-p-king', 'pz-patterns']) },
         { name: Z('⑤ 他的开局（执黑只得 47%）', '⑤ His openings (only 47% as Black)'), topics: topics(['pc-catalan', 'pc-kan', 'pc-carokann', 'ev-catalan', 'ev-carokann', 'o-prepared', 'ev-kan', 'ev-englund']) },
@@ -25,6 +25,7 @@
     {
       id: 'principles', name: Z('棋理', 'Principles'),
       chapters: [
+        { name: Z('出处和检查方法', 'Sources & checking'), topics: topics(['refs']) },
         { name: (window.LESSONS['pr-opening'] || {}).node || Z('opening', 'opening'), topics: [{ lessons: ['pr-opening'], list: true }] },
         { name: (window.LESSONS['pr-middlegame'] || {}).node || Z('middlegame', 'middlegame'), topics: [{ lessons: ['pr-middlegame'], list: true }] },
         { name: (window.LESSONS['pr-tactics'] || {}).node || Z('tactics', 'tactics'), topics: [{ lessons: ['pr-tactics'], list: true }] },
