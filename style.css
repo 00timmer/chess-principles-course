@@ -491,3 +491,7 @@ a.xref:hover { text-decoration-style: solid; background: var(--accent-soft); bor
 .pgq li { margin: 4px 0; }
 .pglist { padding-left: 20px; } .pglist li { margin: 8px 0; }
 .pgstar { color: #c79a2a; letter-spacing: 1px; }
+.pgwhy { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; display: grid; gap: 6px; }
+.pgchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pgchips button { border: 1px solid var(--line); background: var(--paper); border-radius: 99px; padding: 4px 12px; font-size: 14px; }
+.pgchips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }

@@ -1020,9 +1020,21 @@
     ['plan', '没有计划 / 计划不对', 'No plan / wrong plan'], ['convert', '赢棋没赢下来', 'Failed to convert'], ['endgame', '残局技术', 'Endgame technique'],
     ['opening', '开局不熟', 'Opening knowledge'], ['time', '时间紧张', 'Time trouble'], ['mood', '着急 / 心态', 'Rushed / mindset'],
   ];
+  // “看到了，还是这样走”：原因不同，练法也不同
+  const PG_WHY = [
+    ['calc', '算了，但算错了，以为没事', 'Calculated it but got it wrong', '计算的问题：做“计算”谜题，算完用一句话说出结论，并且“假设对方走最好的棋”。', 'A calculation issue: do calculation puzzles, state the conclusion in one sentence, and assume his best reply.'],
+    ['hope', '以为对方不会走 / 看不到', 'Hoped he wouldn’t see it', '“希望棋”：每一步都假设对方走最好的棋。对方看不到的棋，不能当作计划。', '“Hope chess”: always assume the best reply. A move he might miss is not a plan.'],
+    ['rush', '着急，想快点走', 'Rushed, wanted to move', '冲动的问题：想好了先停 5 秒，做“5 秒检查”再落子；可以把手放在腿上再想。', 'An impulse issue: once decided, pause 5 seconds and do the safety check; sit on your hands.'],
+    ['time', '时间不够了', 'Short of time', '时间管理的问题：看“时间口诀”和第 20、30 步的检查点；前面少用时间。', 'A clock issue: see the clock rhyme and the move-20/30 checkpoints; spend less earlier.'],
+    ['greed', '太想赢 / 贪多吃', 'Too greedy / wanted more', '领先时的问题：先看对方的反击，再简化（“赢棋口诀”）。', 'A when-ahead issue: check counterplay first, then simplify (the “winning” rhyme).'],
+    ['noalt', '找不到别的好棋', 'Couldn’t find anything better', '候选不够：第③步至少列 2–3 个候选，包括防守的棋和安静的棋。', 'Too few candidates: list at least 2–3 in step ③, including defensive and quiet moves.'],
+    ['fear', '被对方吓到了 / 心里慌', 'Scared / nervous', '心态的问题：先确认威胁是不是真的（数一数），不要被假威胁吓到。', 'A mindset issue: check whether the threat is real (count) before reacting to it.'],
+    ['lazy', '懒得再算一遍 / 觉得差不多', 'Didn’t bother to check again', '习惯的问题：关键时刻（对方有威胁、要换子）必须做完五步，不能跳。', 'A habit issue: at critical moments run all five steps; no skipping.'],
+  ];
+  const pgWhy = (k) => PG_WHY.find((x) => x[0] === k);
   const pgT = (k) => { const x = PG_TYPES.find((y) => y[0] === k); return x ? (lang === 'zh' ? x[1] : x[2]) : ''; };
   const pg = { edit: null };
-  // 高质量复盘的六条标准（保存后打分）
+  // 高质量复盘的七条标准（保存后打分）
   const PG_Q = [
     ['mine', '每个关键时刻都写了“我当时想了什么”（开引擎之前写）', 'Every key moment has “what I thought” (written before the engine)'],
     ['why', '写的是“为什么错”（错误类型），不只是“应该走哪步”', 'Says WHY it went wrong (error type), not just the right move'],
@@ -1030,6 +1042,7 @@
     ['opp', '至少一个关键时刻写了对方的想法或对方的威胁', 'At least one moment notes the opponent’s idea or threat'],
     ['good', '写了一条自己下得好的地方', 'Names one thing done well'],
     ['act', '一句话教训是下次能做的动作（不是“要小心”）', 'The lesson is an action for next time (not just “be careful”)'],
+    ['sawwhy', '“看到了还是走了”的地方，写清楚了当时为什么还是这样走', 'Where he saw it and played anyway, explains why'],
   ];
   function pgScore(r) {
     const ms = r.moments.filter((m) => m.move || m.mine || m.engine);
@@ -1039,6 +1052,7 @@
       pr: ms.length >= 1 && ms.every((m) => (m.pr || '').trim()),
       opp: ms.some((m) => /他|对方|对手|威胁|opponent|threat|he /i.test((m.mine || '') + (m.engine || ''))),
       good: (r.good || '').trim().length >= 4,
+      sawwhy: ms.every((m) => !(m.saw === 'yes' || m.saw === 'half') || (m.why && (m.whyText || '').trim().length >= 4)),
       act: (r.lesson || '').trim().length >= 8 && !/^(要|下次)?(更)?小心|^be careful/i.test((r.lesson || '').trim()),
     };
     return { ok, n: Object.values(ok).filter(Boolean).length };
@@ -1055,6 +1069,7 @@
       if (!m.move && !m.mine) return;
       L1.push('', `${ZL('关键时刻', 'Key moment')} ${i + 1}${m.move ? ZL(`（第 ${m.move} 步）`, ` (move ${m.move})`) : ''}${m.type ? ' · ' + pgT(m.type) : ''}`);
       if (m.mine) L1.push(`  ${ZL('我当时想', 'My thinking')}：${m.mine}`);
+      if (m.saw) L1.push(`  ${ZL('当时看到问题了吗', 'Saw the problem?')}：${{ no: ZL('没看到', 'no'), yes: ZL('看到了，还是走了', 'saw it, played anyway'), half: ZL('隐约觉得不对', 'sensed something') }[m.saw]}${m.why ? ' · ' + ZL(pgWhy(m.why)[1], pgWhy(m.why)[2]) : ''}${m.whyText ? ' · ' + m.whyText : ''}`);
       if (m.engine) L1.push(`  ${ZL('引擎说', 'Engine')}：${m.engine}`);
       if (m.pr) L1.push(`  ${ZL('相关棋理', 'Principle')}：${m.pr}`);
     });
@@ -1067,7 +1082,7 @@
   function renderPostgame() {
     let h = `<h1>${ZL('赛后复盘', 'Post-game review')}</h1>`;
     h += `<div class="box key">${ZL('<b>复盘五步（每盘慢棋和线下比赛都做）</b><br>① <b>当天、开引擎之前</b>：在 chess.com 输入棋谱，在 2–3 个关键时刻写下“我当时想了什么、为什么没走别的”。<b>这一步最重要</b>：先开引擎，就只会看答案，看不到自己的想法哪里出了问题。<br>② <b>再开引擎</b>：只看那几个关键时刻和引擎标出的大错，对比自己当时的想法。<br>③ <b>填下面这张表</b>（10 分钟）：每个关键时刻选一个错误类型、写一条相关的棋理。<br>④ <b>一句话教训</b> + 下次比赛想起哪一句口诀（写到赛前口诀里去念）。<br>⑤ 需要的话，点“复制给老师”，连同 chess.com 链接一起发。最多问老师两个问题，问得越具体，老师越好回答。', '<b>Five review steps (every slow or OTB game)</b><br>① <b>Same day, before the engine</b>: enter the game on chess.com and, at 2–3 key moments, write what you thought and why you rejected the alternatives. <b>This matters most</b>: with the engine first you only see answers, never where your own thinking went wrong.<br>② <b>Then the engine</b>: look only at those moments and the big mistakes it flags; compare with what you thought.<br>③ <b>Fill in this form</b> (10 minutes): one error type and one related principle per key moment.<br>④ <b>One-line lesson</b> + which rhyme to recall next game (add it to your pre-game reading).<br>⑤ If needed, tap “Copy for teacher” and send it with the chess.com link. Ask at most two questions; specific questions get useful answers.')}</div>`;
-    h += `<details class="pgq"><summary>${ZL('✅ 怎样才算高质量的复盘（六条标准）', '✅ What makes a high-quality review (six standards)')}</summary><ol>${PG_Q.map(([, z, e]) => `<li>${ZL(z, e)}</li>`).join('')}</ol><p class="muted">${ZL('关键时刻怎么找：引擎标出的最大的错 + 自己觉得最难、想得最久的地方。大错往往在<b>早几步</b>就开始了（转折点），不要只看最后丢子的那一步。教训要写成动作：不写“要小心”，写“对方走完先问他想干什么”“领先时先换子”。', 'Finding key moments: the engine’s biggest error + where you found it hardest or thought longest. The real turning point is often <b>a few moves earlier</b> than the piece that dropped. Write lessons as actions: not “be careful” but “after his move, ask what he wants” or “when ahead, trade pieces”.')}</p></details>`;
+    h += `<details class="pgq"><summary>${ZL('✅ 怎样才算高质量的复盘（七条标准）', '✅ What makes a high-quality review (seven standards)')}</summary><ol>${PG_Q.map(([, z, e]) => `<li>${ZL(z, e)}</li>`).join('')}</ol><p class="muted">${ZL('关键时刻怎么找：引擎标出的最大的错 + 自己觉得最难、想得最久的地方。大错往往在<b>早几步</b>就开始了（转折点），不要只看最后丢子的那一步。教训要写成动作：不写“要小心”，写“对方走完先问他想干什么”“领先时先换子”。', 'Finding key moments: the engine’s biggest error + where you found it hardest or thought longest. The real turning point is often <b>a few moves earlier</b> than the piece that dropped. Write lessons as actions: not “be careful” but “after his move, ask what he wants” or “when ahead, trade pieces”.')}</p></details>`;
     h += `<details class="pgq"><summary>${ZL('🔎 为什么要“找第一错”', '🔎 Why look for the first mistake')}</summary><p>${ZL('一盘输棋里常常有好几个错，但它们不一样重要。<b>第一个错</b>是局面从“还行”变成“变坏”的那一步（转折点）；后面的错多半是它的结果：局面已经难受、心里着急、时间也不够了，越走越乱。<br>① <b>价值最大</b>：如果第一个错没犯，后面那些错根本不会出现。<br>② <b>原因最真实</b>：犯第一个错时还很冷静，所以它反映的是真正的弱点（漏看、计划、残局知识），而不是慌乱。<br>③ <b>最容易找到规律</b>：每盘只记一个错，几盘以后就能看出同一类错反复出现，那就是要练的东西。<br>注意：第一个错不一定是丢子的那一步，常常早几步就开始了。开引擎时，看胜率曲线<b>第一次明显往下掉</b>的地方。', 'A lost game usually has several mistakes, but they are not equally important. The <b>first one</b> is where the position turned from fine to bad (the turning point); later mistakes are mostly its consequences: a worse position, nerves, less time, so things snowball.<br>① <b>Most valuable</b>: without the first mistake, the later ones never happen.<br>② <b>Most honest</b>: he was still calm, so it shows a real weakness (oversight, plan, endgame knowledge), not panic.<br>③ <b>Easiest to find patterns</b>: one mistake per game, and after a few games the repeating type stands out; that is what to train.<br>Note: the first mistake is often a few moves before the piece actually dropped. With the engine on, look for where the evaluation graph <b>first clearly drops</b>.')}</p></details>`;
     h += `<details class="pgq"><summary>${ZL('🎯 怎么知道他真的学会了（四个层次）', '🎯 How to know it is really learned (four levels)')}</summary><ol><li>${ZL('<b>讲得出</b>：能用自己的话把这个错误和对应的棋理讲给爸爸听（课后的“讲给爸爸听”★）。', '<b>Can explain</b>: tells Dad the mistake and the principle in his own words (the ★ “explain to Dad”).')}</li><li>${ZL('<b>认得出</b>：一周、一个月以后再看到这个局面，还能走对（下面每个关键时刻贴上 FEN 和引擎的好棋，它就会进“复习”，按遗忘曲线再考他）。', '<b>Recognises it</b>: finds the right move in the same position a week and a month later (paste the FEN and engine move below and it joins Review on the forgetting curve).')}</li><li>${ZL('<b>用得上</b>：在没有提示的局面里自己想到它：出声思考练习里的 💡“自己说出了一条棋理”。', '<b>Uses it unprompted</b>: brings it up in unlabelled positions: the 💡 “named a principle himself” in the think-aloud drill.')}</li><li>${ZL('<b>不再犯</b>：同一类错误在后面的复盘里越来越少（下面的“最常见的错误”），每 1–2 个月重新跑一次对局分析，看那一类大失误的比例有没有降下来。', '<b>Stops recurring</b>: that error type shrinks in later reviews (“most common errors” below); every 1–2 months re-run the game analysis to see if its share of big mistakes falls.')}</li></ol></details>`;
     if (pg.edit) {
@@ -1078,7 +1093,7 @@
       h += `<div class="pgrow">${inp('link', ZL('chess.com 棋谱链接', 'chess.com game link'))}${inp('clock', ZL('用时：最长想了几分钟、在第几步；最后剩多少时间', 'Clock: longest think and where; time left at the end'))}</div>`;
       r.moments.forEach((m, i) => {
         h += `<div class="pgm"><b>${ZL('关键时刻', 'Key moment')} ${i + 1}</b><div class="pgrow"><input data-pgm="${i}|move" value="${v(m.move)}" placeholder="${ZL('第几步', 'Move #')}" style="width:6em"><select data-pgm="${i}|type"><option value="">${ZL('错误类型', 'Error type')}</option>${PG_TYPES.map(([k]) => `<option value="${k}" ${m.type === k ? 'selected' : ''}>${pgT(k)}</option>`).join('')}</select><input data-pgm="${i}|pr" value="${v(m.pr)}" placeholder="${ZL('相关棋理（例如：先看对方威胁）', 'Related principle')}" list="pgPr"></div>`;
-        h += `<textarea data-pgm="${i}|mine" rows="2" placeholder="${ZL('① 开引擎之前写：我当时想了什么？为什么没走别的？', '① Before the engine: what did I think? Why not the alternatives?')}">${v(m.mine)}</textarea><textarea data-pgm="${i}|engine" rows="2" placeholder="${ZL('② 开引擎之后写：引擎的好棋是什么？我漏了什么？', '② After the engine: its move? What did I miss?')}">${v(m.engine)}</textarea><div class="pgrow"><input data-pgm="${i}|fen" value="${v(m.fen)}" placeholder="${ZL('（可选）这个局面的 FEN：chess.com 分析页 → 分享 → FEN', '(optional) FEN of this position: chess.com analysis → Share → FEN')}"><input data-pgm="${i}|best" value="${v(m.best)}" placeholder="${ZL('引擎的好棋，例如 Nf5', 'Engine move, e.g. Nf5')}" style="width:9em"></div></div>`;
+        h += `<textarea data-pgm="${i}|mine" rows="2" placeholder="${ZL('① 开引擎之前写：我当时想了什么？为什么没走别的？', '① Before the engine: what did I think? Why not the alternatives?')}">${v(m.mine)}</textarea><div class="pgrow"><select data-pgm="${i}|saw" data-pgre="1"><option value="">${ZL('当时看到这个问题了吗？', 'Did you see the problem at the time?')}</option><option value="no" ${m.saw === 'no' ? 'selected' : ''}>${ZL('没看到', 'Didn’t see it')}</option><option value="yes" ${m.saw === 'yes' ? 'selected' : ''}>${ZL('看到了，但还是这样走了', 'Saw it, played it anyway')}</option><option value="half" ${m.saw === 'half' ? 'selected' : ''}>${ZL('隐约觉得不对，没细想', 'Sensed something, didn’t check')}</option></select></div>${m.saw === 'yes' || m.saw === 'half' ? `<div class="pgwhy"><b>${ZL('为什么看到了还是这样走？（选最接近的一个，再用自己的话写）', 'Why play it anyway? (pick the closest, then explain in your own words)')}</b><div class="pgchips">${PG_WHY.map(([k, z, e]) => `<button data-pgwhy="${i}|${k}" class="${m.why === k ? 'on' : ''}">${ZL(z, e)}</button>`).join('')}</div>${m.why ? `<div class="fb info">🛠 ${ZL(pgWhy(m.why)[3], pgWhy(m.why)[4])}</div>` : ''}<textarea data-pgm="${i}|whyText" rows="2" placeholder="${ZL('用自己的话写：当时心里怎么想的？例如“我看到他可以 Nxe4，但我觉得他会先换后，就没管”', 'In your own words: what went through your mind? e.g. “I saw Nxe4 but thought he’d trade queens first”')}">${v(m.whyText)}</textarea></div>` : ''}<textarea data-pgm="${i}|engine" rows="2" placeholder="${ZL('② 开引擎之后写：引擎的好棋是什么？我漏了什么？', '② After the engine: its move? What did I miss?')}">${v(m.engine)}</textarea><div class="pgrow"><input data-pgm="${i}|fen" value="${v(m.fen)}" placeholder="${ZL('（可选）这个局面的 FEN：chess.com 分析页 → 分享 → FEN', '(optional) FEN of this position: chess.com analysis → Share → FEN')}"><input data-pgm="${i}|best" value="${v(m.best)}" placeholder="${ZL('引擎的好棋，例如 Nf5', 'Engine move, e.g. Nf5')}" style="width:9em"></div></div>`;
       });
       h += `<div class="btns"><button data-pgadd="1">+ ${ZL('再加一个关键时刻', 'Add a key moment')}</button></div>`;
       h += `<textarea data-pgf="good" rows="2" placeholder="${ZL('这盘我下得好的地方（一定要写一条）', 'What I did well (always write one)')}">${v(r.good)}</textarea>`;
@@ -1095,8 +1110,16 @@
         // 看规律：所有复盘里最常见的错误类型
         const cnt = {}; prog.reviews.forEach((r) => r.moments.forEach((m) => { if (m.type) cnt[m.type] = (cnt[m.type] || 0) + 1; }));
         const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]);
+        const ms = prog.reviews.flatMap((r) => r.moments).filter((m) => m.saw);
+        if (ms.length) {
+          const saw = ms.filter((m) => m.saw !== 'no').length, why = {};
+          ms.forEach((m) => { if (m.why) why[m.why] = (why[m.why] || 0) + 1; });
+          const wt = Object.entries(why).sort((a, b) => b[1] - a[1]);
+          h += `<h2>${ZL('看到了，还是走了', 'Saw it, played it anyway')}</h2><p>${ZL(`${ms.length} 个关键时刻里，有 <b>${saw}</b> 个是“看到了（或觉得不对）还是走了”。`, `In ${ms.length} key moments, <b>${saw}</b> were “saw it (or sensed it) and played anyway”.`)} ${saw * 2 >= ms.length ? ZL('这说明问题多半不是“看不到”，而是<b>做决定</b>的习惯：下面最多的原因就是要改的。', 'So the problem is mostly <b>decision habits</b>, not vision: fix the top reason below.') : ZL('多数是“没看到”：继续练每步三问和战术谜题。', 'Mostly “didn’t see it”: keep training the three questions and tactics.')}</p>`;
+          if (wt.length) h += `<ul>${wt.map(([k, n]) => `<li>${ZL(pgWhy(k)[1], pgWhy(k)[2])}：${n} ${ZL('次', '×')}<br><span class="muted">🛠 ${ZL(pgWhy(k)[3], pgWhy(k)[4])}</span></li>`).join('')}</ul>`;
+        }
         if (top.length) h += `<h2>${ZL('最常见的错误（来自所有复盘）', 'Most common errors (all reviews)')}</h2><div class="mrows">${top.map(([k, n]) => `<div class="mrow"><span class="mn">${esc(pgT(k))}</span><span class="mbar"><i class="l3" style="flex:${n}"></i><i style="flex:${Math.max(0, top[0][1] - n)}"></i></span><span class="mc">${n}</span></div>`).join('')}</div><p class="muted">${ZL('最多的那一类，就是下一周最该练的。', 'The top row is next week’s training focus.')}</p>`;
-        h += `<h2>${ZL('复盘记录', 'Reviews')}</h2><ul class="pglist">${R.map((r) => `<li><a href="#postgame" data-pgopen="${r.id}">${esc(r.date)} · ${esc(r.event || '')} ${ZL('对', 'vs')} ${esc(r.opp || '?')} · ${r.result === '1' ? ZL('赢', 'W') : r.result === '0' ? ZL('输', 'L') : r.result === '0.5' ? ZL('和', 'D') : ''}</a>${(() => { const q = pgScore(r); return ` <span class="pgstar" title="${ZL('复盘质量', 'Review quality')}">${'★'.repeat(q.n)}${'☆'.repeat(6 - q.n)}</span>`; })()}${r.lesson ? `<br><span class="muted">💡 ${esc(r.lesson)}</span>` : ''}${(() => { const q = pgScore(r); const miss = PG_Q.filter(([k]) => !q.ok[k]); return miss.length ? `<br><span class="muted">${ZL('还可以补：', 'Could add: ')}${miss.map(([, z, e]) => ZL(z, e)).join(ZL('；', '; '))}</span>` : ''; })()}</li>`).join('')}</ul>`;
+        h += `<h2>${ZL('复盘记录', 'Reviews')}</h2><ul class="pglist">${R.map((r) => `<li><a href="#postgame" data-pgopen="${r.id}">${esc(r.date)} · ${esc(r.event || '')} ${ZL('对', 'vs')} ${esc(r.opp || '?')} · ${r.result === '1' ? ZL('赢', 'W') : r.result === '0' ? ZL('输', 'L') : r.result === '0.5' ? ZL('和', 'D') : ''}</a>${(() => { const q = pgScore(r); return ` <span class="pgstar" title="${ZL('复盘质量', 'Review quality')}">${'★'.repeat(q.n)}${'☆'.repeat(PG_Q.length - q.n)}</span>`; })()}${r.lesson ? `<br><span class="muted">💡 ${esc(r.lesson)}</span>` : ''}${(() => { const q = pgScore(r); const miss = PG_Q.filter(([k]) => !q.ok[k]); return miss.length ? `<br><span class="muted">${ZL('还可以补：', 'Could add: ')}${miss.map(([, z, e]) => ZL(z, e)).join(ZL('；', '; '))}</span>` : ''; })()}</li>`).join('')}</ul>`;
       } else h += `<p class="muted">${ZL('还没有复盘记录。下完下一盘慢棋，就来写第一张。', 'No reviews yet. After your next slow game, write the first one here.')}</p>`;
       h += `<p class="muted">${ZL('复盘记录只存在这台设备的浏览器里；“复制给老师”可以把一盘的复盘变成文字发出去。', 'Reviews are stored in this browser only; “Copy for teacher” turns one review into text you can send.')}</p>`;
     }
@@ -1106,6 +1129,7 @@
     if (e.target.closest('[data-pgnew]')) { pg.edit = blankReview(); renderPostgame(); return true; }
     const op = e.target.closest('[data-pgopen]'); if (op) { e.preventDefault(); const r = prog.reviews.find((x) => String(x.id) === op.dataset.pgopen); if (r) { pg.edit = JSON.parse(JSON.stringify(r)); renderPostgame(); } return true; }
     if (e.target.closest('[data-pgcancel]')) { pg.edit = null; renderPostgame(); return true; }
+    const wy = e.target.closest('[data-pgwhy]'); if (wy) { const [i, k] = wy.dataset.pgwhy.split('|'); pg.edit.moments[+i].why = k; renderPostgame(); return true; }
     if (e.target.closest('[data-pgadd]')) { pg.edit.moments.push({}); renderPostgame(); return true; }
     if (e.target.closest('[data-pgsave]')) {
       const i = prog.reviews.findIndex((x) => x.id === pg.edit.id);
@@ -1125,7 +1149,7 @@
     if (!pg.edit) return;
     const f = e.target.dataset.pgf, m = e.target.dataset.pgm;
     if (f) pg.edit[f] = e.target.value;
-    if (m) { const [i, k] = m.split('|'); pg.edit.moments[+i][k] = e.target.value; }
+    if (m) { const [i, k] = m.split('|'); pg.edit.moments[+i][k] = e.target.value; if (e.type === 'change' && e.target.dataset.pgre) renderPostgame(); }
   }
   $('#lesson').addEventListener('input', (e) => { if (st.section === 'postgame') pgInput(e); });
   $('#lesson').addEventListener('change', (e) => { if (st.section === 'postgame') pgInput(e); });

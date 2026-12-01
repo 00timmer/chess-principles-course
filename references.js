@@ -71,7 +71,8 @@
   const used = {};
   for (const [pid, xs] of Object.entries(SRC)) for (const [id] of xs) (used[id] = used[id] || []).push(pid);
   const pname = {}; for (const [cat, list] of Object.entries(PR)) list.forEach((p, k) => { pname[p.id] = { cat, k, zh: p.zh[0], en: p.en[0] }; });
-  const rows = (l) => Object.entries(REFS).map(([id, r]) => {
+  // 按出版年份排序（最早的在前）
+  const rows = (l) => Object.entries(REFS).sort((a, b) => a[1].yr - b[1].yr).map(([id, r]) => {
     const ps = (used[id] || []).map((pid) => pname[pid]).filter(Boolean);
     const list = ps.map((p) => `<a href="#pr-${p.cat}@${p.k}">${l === 'zh' ? p.zh : p.en}</a>`).join(l === 'zh' ? '、' : ', ');
     return `<tr><td><b>${r.au}</b><br><i>${r.ti}</i>（${r.yr}）${l === 'zh' ? `<br><span class="muted">${r.zh}</span>` : ''}</td><td>${lang(r.topic, l)}${list ? `<br><span class="muted">${l === 'zh' ? '对应的棋理：' : 'Principles: '}</span>${list}` : ''}</td></tr>`;
