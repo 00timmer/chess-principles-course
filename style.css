@@ -651,12 +651,13 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 /* 窄屏：右边的按钮（公开版、A−、A+、EN）不能被压缩，否则会盖住标签；放不下的是标签，标签可以横着滑 */
 .top-r { flex: none; }
 .top-l { flex: 0 1 auto; }
-/* 窄屏（手机、竖着的小平板）：顶栏分两行——第一行 菜单+标题+按钮，第二行整行都给标签 */
-@media (max-width: 820px) {
-  .top { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "l r" "t t"; row-gap: 6px; }
-  .top-l { grid-area: l; } .top-r { grid-area: r; }
-  .tabs { grid-area: t; justify-self: stretch; max-width: none; justify-content: flex-start; }
-  .tabs button:first-child { margin-left: auto; } .tabs button:last-child { margin-right: auto; }
-  .brand { max-width: none; }
-  .nav { top: var(--topH, 54px); }
-}
+/* 顶栏分两行（所有屏幕宽度）：第一行 菜单+标题+按钮，第二行整行都给标签 */
+.top { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "l r" "t t"; row-gap: 6px; }
+.top-l { grid-area: l; } .top-r { grid-area: r; }
+.tabs { grid-area: t; justify-self: stretch; max-width: none; justify-content: flex-start; }
+.tabs button:first-child { margin-left: auto; } .tabs button:last-child { margin-right: auto; }
+.brand { max-width: none; }
+/* 顶栏变高了：左边目录和右边棋盘贴在顶栏下面 */
+.nav { top: calc((var(--topH, 96px) + 16px) / var(--zoom, 1)); max-height: calc((100vh - var(--topH, 96px) - 32px) / var(--zoom, 1)); }
+.board-panel { top: calc(var(--topH, 96px) + 16px); }
+@media (max-width: 820px) { .nav { top: var(--topH, 96px); max-height: none; } .board-panel { top: auto; } }
