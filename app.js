@@ -313,7 +313,7 @@
   /* ---------- 顶栏 ---------- */
   function renderTabs() {
     const cur = st.focus || st.fromToday ? 'today' : st.lesson ? (lessonSection[st.lesson] && st.section) : st.section;
-    const primary = ['today', 'review', ...(learner() ? [learner()] : LEARNERS.map(([id]) => id)), 'library'];
+    const primary = ['today', 'review', ...(learner() ? [learner()] : LEARNERS.map(([id]) => id)), ...SECTIONS.filter((S) => S.tab).map((S) => S.id), 'library'];
     $('#tabs').innerHTML = SECTIONS.filter((S) => primary.includes(S.id) || S.id === cur).map((S) => {
       let badge = '';
       if (S.id === 'review') { const n = todayCount(); if (n) badge = `<span class="badge">${n}</span>`; }
@@ -1071,7 +1071,7 @@
   function renderThink() {
     let h = `<h1>${ZL('出声思考：限时练习', 'Think aloud: timed drill')}</h1>`;
     if (th.phase === 'setup') {
-      h += `<p>${ZL('看一个局面，<b>边想边把想的内容说出来</b>，时间到之前走出一步。爸爸不用懂棋：他每说到下面的一步，就点一下那个按钮（按他说的顺序点）；听到多余的想法，就点下面的红色按钮。做完以后，app 会告诉你们：他漏了哪一步、时间花在了哪里。', 'Look at a position and <b>say your thoughts out loud</b>, then make a move before time runs out. Dad doesn’t need to know chess: each time 一位 1600 分学生says one of the steps below, tap it (in the order he says them); tap a red button whenever you hear wasted thinking. Afterwards the app shows which steps he skipped and where the time went.')}</p>`;
+      h += `<p>${ZL('看一个局面，<b>边想边把想的内容说出来</b>，时间到之前走出一步。爸爸不用懂棋：他每说到下面的一步，就点一下那个按钮（按他说的顺序点）；听到多余的想法，就点下面的红色按钮。做完以后，app 会告诉你们：他漏了哪一步、时间花在了哪里。', 'Look at a position and <b>say your thoughts out loud</b>, then make a move before time runs out. Dad doesn’t need to know chess: each time your child says one of the steps below, tap it (in the order he says them); tap a red button whenever you hear wasted thinking. Afterwards the app shows which steps he skipped and where the time went.')}</p>`;
       h += `<div class="box tip">${ZL('有三种局面混在一起：<b>有战术的</b>、<b>没有战术的安静局面</b>、<b>他自己输掉的棋</b>。他不知道这一题是哪一种，跟实战一样。安静局面里还在深算，就是浪费时间最多的地方。', 'Three kinds are mixed: <b>tactical</b>, <b>quiet (no tactic)</b>, and <b>his own lost games</b>. He doesn’t know which, just like a real game. Deep calculation in a quiet position is the biggest time sink.')}</div>`;
       const types = [['mix', ZL('混合（推荐）', 'Mixed (recommended)')], ['quiet', ZL('只要安静局面', 'Quiet only')], ['tac', ZL('只要战术', 'Tactics only')]];
       if (LESSONS['ev-notebook'] || LESSONS['el-notebook'] || LESSONS['ev-otb-notebook']) types.push(['nb', ZL('只要错题本', 'Own games only')]);
@@ -1162,7 +1162,7 @@
   };
   // 计划卡后面接“大师范例对局”
   if (window.MASTERS) for (const [root, lid] of [['catalan', 'pc-catalan'], ['carokann', 'pc-carokann'], ['kan', 'pc-kan'], ['french', 'pc-french']]) if (LESSONS[lid]) LESSONS[lid].blocks.push({ t: 'tip', html: { zh: `🏆 <b>看大师怎么下</b>：<a href="#masters" data-mopen="${root}">大师开局库 · 范例对局 · 猜着法 →</a>`, en: `🏆 <b>See how masters play it</b>: <a href="#masters" data-mopen="${root}">master library · model games · guess the move →</a>` } });
-  for (const lid of ['ev-time', 'p-routine', 'p-think']) if (LESSONS[lid]) LESSONS[lid].blocks.push({ t: 'tip', html: { zh: '⏱ <b>练起来</b>：<a href="#think">出声思考限时练习 →</a> 边想边说，爸爸按顺序点他说到的步骤，每一步都有时间，看他漏了哪一步、时间花在了哪里。', en: '⏱ <b>Practise it</b>: <a href="#think">timed think-aloud drill →</a> 一位 1600 分学生thinks out loud, Dad taps each step he says; every step has a time limit, showing what he skipped and where the time went.' } });
+  for (const lid of ['ev-time', 'p-routine', 'p-think']) if (LESSONS[lid]) LESSONS[lid].blocks.push({ t: 'tip', html: { zh: '⏱ <b>练起来</b>：<a href="#think">出声思考限时练习 →</a> 边想边说，爸爸按顺序点他说到的步骤，每一步都有时间，看他漏了哪一步、时间花在了哪里。', en: '⏱ <b>Practise it</b>: <a href="#think">timed think-aloud drill →</a> The player thinks out loud, Dad taps each step he says; every step has a time limit, showing what he skipped and where the time went.' } });
 
   /* ---------- 赛后复盘：先自己想、再开引擎，填一张固定格式的复盘表；可以复制给老师 ---------- */
   prog.reviews = prog.reviews || [];
@@ -1203,7 +1203,7 @@
     ['pr', '每个错误都连到一条棋理或口诀', 'Every mistake is linked to a principle or rhyme',
       '具体的错误要和一般的规律连起来，下次在别的局面里才认得出（这就是“举一反三”）。德格鲁特等人对大师的研究发现：高手靠的是把局面和熟悉的模式连起来。', 'Linking a concrete mistake to a general rule is what lets you recognise it in a different position next time. De Groot’s studies of masters found strong players rely on connecting positions to familiar patterns.'],
     ['opp', '至少一个关键时刻写了对方的想法或对方的威胁', 'At least one moment notes the opponent’s idea or threat',
-      '尼姆佐维奇和德沃列茨基都把“预防”（先想对方要干什么）当作最重要的习惯之一。一位 1600 分学生的数据里，漏看对方威胁正是一大类大错。复盘时只看自己，就练不到这个习惯。', 'Nimzowitsch and Dvoretsky treat prophylaxis (asking what the opponent wants) as a key habit, and missed threats are a big category in one 1600 student’s data. A review that only looks at your own moves never trains it.'],
+      '尼姆佐维奇和德沃列茨基都把“预防”（先想对方要干什么）当作最重要的习惯之一。我们分析过的实战对局里，漏看对方威胁正是一大类大错。复盘时只看自己，就练不到这个习惯。', 'Nimzowitsch and Dvoretsky treat prophylaxis (asking what the opponent wants) as a key habit, and missed threats are a big category in the real games we analysed. A review that only looks at your own moves never trains it.'],
     ['good', '写了一条自己下得好的地方', 'Names one thing done well',
       '博特温尼克强调复盘要<b>客观</b>：好的和坏的都要看。找到做对的地方，才知道哪些习惯要保持；只记错误，孩子容易泄气，复盘就坚持不下去。', 'Botvinnik stressed <b>objective</b> self-review: the good as well as the bad. Knowing what went right tells you which habits to keep, and a list of only mistakes is discouraging enough that kids stop reviewing.'],
     ['act', '一句话教训是下次能做的动作（不是“要小心”）', 'The lesson is an action for next time (not just “be careful”)',
