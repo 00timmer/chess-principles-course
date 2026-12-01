@@ -540,3 +540,4 @@ a.btn { text-decoration: none; color: var(--ink); display: inline-block; }
 .libc { grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
 .libc span:last-child { grid-column: 1 / -1; }
 button.armed { background: var(--red) !important; color: #fff !important; border-color: var(--red) !important; }
+.svpath { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; } .svpath select { font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: var(--paper); color: var(--ink); }

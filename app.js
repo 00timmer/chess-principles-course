@@ -1203,6 +1203,10 @@
     if (m) { const [i, k] = m.split('|'); pg.edit.moments[+i][k] = e.target.value; if (e.type === 'change' && e.target.dataset.pgre) renderPostgame(); }
   }
   $('#lesson').addEventListener('input', (e) => { if (st.section === 'postgame') pgInput(e); });
+  $('#lesson').addEventListener('change', (e) => {
+    const sp = e.target.closest && e.target.closest('[data-svpathsel]');
+    if (sp && st.section === 'saves') { const p = profiles.find((x) => x.id === sp.dataset.svpathsel); p.learner = sp.value; store.set('mastery-profiles', profiles); renderTabs(); renderSaves(); }
+  });
   $('#lesson').addEventListener('change', (e) => { if (st.section === 'postgame') pgInput(e); });
 
 
@@ -1310,7 +1314,7 @@
       const stars = Object.values(d.fey || {}).filter((f) => f && f.heard).length, seen = Object.keys(d.visited || {}).length, cards = Object.keys(d.srs || {}).length;
       const cur = p.id === profId;
       if (sv.renaming === p.id) { h += `<div class="save cur"><div class="pgrow"><input id="svRename" value="${esc(p.name)}"><button class="pri" data-svrenok="${p.id}">${ZL('保存名字', 'Save name')}</button><button data-svrencancel="1">${ZL('取消', 'Cancel')}</button></div></div>`; continue; }
-      h += `<div class="save ${cur ? 'cur' : ''}"><div><b>${esc(p.name)}</b>${cur ? ` <span class="nowtag">${ZL('正在用', 'in use')}</span>` : ''}<div class="muted">${PATH_NAME(p.learner)} · ${ZL(`看过 ${seen} 课 · ★ ${stars} · 复习卡 ${cards} 张`, `${seen} lessons seen · ★ ${stars} · ${cards} review cards`)}${p.last ? ' · ' + ZL('上次', 'last') + ' ' + new Date(p.last).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en') : ''}</div></div><div class="btns">${cur ? '' : `<button class="pri" data-svload="${p.id}">${ZL('继续这个存档', 'Continue')}</button>`}<button data-svren="${p.id}">${ZL('改名', 'Rename')}</button>${LEARNERS.length ? `<button data-svpath="${p.id}">${ZL('换路线', 'Change path')}</button>` : ''}${cur ? '' : `<button data-svdel="${p.id}" class="g0">${ZL('删除', 'Delete')}</button>`}</div></div>`;
+      h += `<div class="save ${cur ? 'cur' : ''}"><div><b>${esc(p.name)}</b>${cur ? ` <span class="nowtag">${ZL('正在用', 'in use')}</span>` : ''}<div class="muted">${ZL(`看过 ${seen} 课 · ★ ${stars} · 复习卡 ${cards} 张`, `${seen} lessons seen · ★ ${stars} · ${cards} review cards`)}${p.last ? ' · ' + ZL('上次', 'last') + ' ' + new Date(p.last).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en') : ''}</div></div><div class="btns">${cur ? '' : `<button class="pri" data-svload="${p.id}">${ZL('继续这个存档', 'Continue')}</button>`}<button data-svren="${p.id}">${ZL('改名', 'Rename')}</button>${LEARNERS.length ? `<label class="svpath">${ZL('学习路线：', 'Path: ')}<select data-svpathsel="${p.id}">${[...LEARNERS.map(([id]) => id), ''].map((x) => `<option value="${x}" ${(p.learner || '') === x ? 'selected' : ''}>${PATH_NAME(x)}</option>`).join('')}</select></label>` : ''}${cur ? '' : `<button data-svdel="${p.id}" class="g0">${ZL('删除', 'Delete')}</button>`}</div></div>`;
     }
     h += '</div>';
     if (sv.form) {
@@ -1318,6 +1322,7 @@
       if (LEARNERS.length) h += `<select id="svPath">${LEARNERS.map(([id, n]) => `<option value="${id}">${ZL(`${n} 的学习路线（按他的对局数据排序）`, `${n}’s path (ordered by his games)`)}</option>`).join('')}<option value="">${ZL('通用学习路线', 'General path')}</option></select>`;
       h += `<div class="btns"><button class="pri" data-svcreate="1">${ZL('建立并开始', 'Create and start')}</button><button data-svcancel="1">${ZL('取消', 'Cancel')}</button></div></div>`;
     } else h += `<div class="btns"><button class="pri big" data-svnew="1">+ ${ZL('新存档', 'New save')}</button></div>`;
+    if (LEARNERS.length) h += `<p class="muted">${ZL('“学习路线”决定这个存档按什么顺序学：按 一位 1600 分学生自己的弱点、按 Elvin 自己的弱点，或者通用顺序。换路线不会清掉已经学过的进度，只是改变“下一课”是哪一课。', '“Path” sets the order this save studies in: by one 1600 student’s weaknesses, by Elvin’s, or a general order. Changing it keeps all progress; it only changes which lesson comes next.')}</p>`;
     h += `<p class="muted">${ZL('存档只存在这台设备的浏览器里。换手机或电脑，要在那台设备上重新建存档。', 'Saves live in this browser only. On another phone or computer, create the save there.')}</p>`;
     $('#lesson').innerHTML = h;
   }
