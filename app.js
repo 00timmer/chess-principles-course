@@ -611,7 +611,9 @@
     });
     return (CARDS = out);
   }
-  const unlocked = (c) => c.kind === 'own' || !!prog.srs[c.key] || c.unlock.some((l) => l && prog.visited[l]);
+  // 自己的错题本（来自他自己的对局）：在他自己的存档里从第一天就进复习，不用先打开那一课
+  const nbOwner = (lid) => { const own = SECTIONS.find((S) => S.learner && inSection[lid] && inSection[lid][S.id]); return own ? own.id : ''; };
+  const unlocked = (c) => c.kind === 'own' || !!prog.srs[c.key] || (c.kind === 'nb' && learner() && nbOwner(c.lid) === learner()) || c.unlock.some((l) => l && prog.visited[l]);
   const todayLog = () => prog.revlog[SRS.dayNum(Date.now())] || { n: 0, ok: 0, nw: 0 };
   function dueCards() { const now = Date.now(); return cards().filter((c) => SRS.isDue(prog.srs[c.key], now)); }
   const freshCards = () => cards().filter((c) => !prog.srs[c.key] && unlocked(c));
@@ -627,7 +629,7 @@
   // 新卡按种类轮流出（棋理、认局面、选择题、走棋……），混着练比一类一类练更能举一反三
   function pickNew(fresh, n) {
     const by = {}; for (const c of fresh) (by[c.kind] = by[c.kind] || []).push(c);
-    const kinds = ['own', 'pr', 'pos', 'nb', 'ch', 'mv', 'qa'].filter((k) => by[k]);
+    const kinds = ['own', 'nb', 'pr', 'pos', 'ch', 'mv', 'qa'].filter((k) => by[k]);
     const out = [];
     for (let r = 0; out.length < n && kinds.some((k) => by[k].length); r++) for (const k of kinds) if (out.length < n && by[k].length) out.push(by[k].shift());
     return out;
@@ -826,7 +828,7 @@
     const rows = [];
     for (const cat of Object.keys(PR)) if (LESSONS['pr-' + cat]) rows.push([cat, T(LESSONS['pr-' + cat].node || LESSONS['pr-' + cat].title)]);
     for (const k of ['ch', 'mv', 'qa', 'own']) rows.push([k, ZL(KIND[k].zh, KIND[k].en)]);
-    for (const l of ['ev-notebook', 'ev-otb-notebook', 'el-notebook']) if (LESSONS[l]) rows.push([l, T(LESSONS[l].title)]);
+    for (const l of ['ev-notebook', 'ev-otb-notebook', 'el-notebook']) if (LESSONS[l] && (!learner() || nbOwner(l) === learner())) rows.push([l, T(LESSONS[l].title)]);
     const cols = [3, 2, 1, 0];
     h += `<h2>${ZL('每一类掌握得怎么样', 'Mastery by area')}</h2><p class="muted">${ZL('“全方位掌握”就是每一行都慢慢变深。哪一行浅，就多学那一类的课。', '“All-round mastery” means every row slowly darkens. Study more lessons in the lightest rows.')}</p>`;
     h += `<div class="legend">${cols.map((l) => `<span><i class="sw l${l}"></i>${LV[lang][l]}</span>`).join('')}<span><i class="sw lk"></i>${ZL('还没学到', 'Not unlocked')}</span></div><div class="mrows">`;
