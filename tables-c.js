@@ -1,0 +1,200 @@
+/* 核心思路表（目标 / 原理 / 好处 / 代价）：战术谜题课 + ev-time、ev-englund */
+(function () { const Z = (zh, en) => ({ zh, en }); window.LESSON_TABLES = window.LESSON_TABLES || {}; Object.assign(window.LESSON_TABLES, {
+  'pz-hanging': [
+    {
+      title: Z(`想法：吃掉没保护的子`, `Idea: take the undefended piece`),
+      goal: Z(`找到对方被攻击、却没有子保护的子，白白吃掉它。`, `Find an enemy piece that's attacked but not defended, and take it for free.`),
+      why: Z(`一个子被攻击时，只有“有人保护”才吃不得；<b>没人保护就等于白送</b>。`, `An attacked piece is only safe if something defends it; <b>no defender means it's a free gift</b>.`),
+      benefit: Z(`不用任何技巧就多一个子，这是 1600 段位最常见的赢棋方式。`, `You go a piece up with no tricks at all; at 1600 this is the most common way games are won.`),
+      cost: Z(`“白送”的子可能是诱饵：吃之前看一眼，吃完后有没有将军、捉双或自己的子掉了。`, `A "free" piece can be bait: before taking, check whether it allows a check, a fork, or leaves your own piece hanging.`),
+    },
+    {
+      title: Z(`想法：困住对方的子`, `Idea: trap a piece`),
+      goal: Z(`攻击一个所有退路都不安全的子，让它跑不掉。`, `Attack a piece whose every escape square is unsafe, so it can't get away.`),
+      why: Z(`子力要靠“能走动”才安全；边上的马、钻进 a7/h7 的象<b>能去的格子很少</b>，最容易被困。`, `A piece stays safe by being able to move; a knight on the rim or a bishop on a7/h7 <b>has few squares</b>, so it's easiest to trap.`),
+      benefit: Z(`即使对方看到了也救不了，常常能赢下一整个子。`, `Even if they see it coming they can't save it, so you usually win a whole piece.`),
+      cost: Z(`困子常要用兵或子去围，花几步棋；对方可能趁这几步反击，或者用这个子换掉你的兵再死。`, `Trapping takes a few moves of pawns or pieces; they may counterattack meanwhile, or sell the piece for a pawn or two.`),
+    },
+    {
+      title: Z(`想法：先查自己的子`, `Idea: check your own pieces too`),
+      goal: Z(`每走一步之前，问自己：我的哪个子没保护、会被吃？`, `Before each move, ask: which of my pieces is undefended and could be taken?`),
+      why: Z(`一位 1600 分学生 12% 的大失误是把子走到会被吃的格子：<b>看对方的眼睛，也要用来看自己</b>。`, `12% of one 1600 student’s big mistakes put a piece where it could be taken: <b>the eyes that spot their loose pieces must check yours too</b>.`),
+      benefit: Z(`少丢子，就少翻车；赢棋局面更容易保住。`, `Fewer pieces dropped means fewer collapses; winning positions stay winning.`),
+      cost: Z(`每步多花几秒检查；快棋里要练到变成习惯，否则会吃时间。`, `It costs a few seconds per move; in fast games it must become a habit or it eats your clock.`),
+    },
+  ],
+  'pz-defend': [
+    {
+      title: Z(`想法：先挡住对方的威胁`, `Idea: stop their threat first`),
+      goal: Z(`在继续进攻前，先找出对方在威胁什么，用一步棋挡住它。`, `Before pushing your attack, find what they're threatening and stop it with one move.`),
+      why: Z(`落后的一方会拼命找反击；<b>只看自己的进攻</b>，是大优变和棋、甚至变输棋的头号原因（一位 1600 分学生 35%）。`, `A losing opponent hunts for counterplay; <b>looking only at your own attack</b> is the top way to blow a win (35% of one 1600 student’s big mistakes).`),
+      benefit: Z(`优势保住了，对方的最后机会被掐掉，赢棋变得很稳。`, `Your advantage survives and their last chance is gone, so the win becomes safe.`),
+      cost: Z(`防守会慢一步，进攻可能失去势头；最好找一步<b>既防守又有威胁</b>的棋。`, `Defending costs a tempo and the attack may lose steam; best is a move that <b>defends and threatens</b> at once.`),
+    },
+    {
+      title: Z(`想法：中间着`, `Idea: the in-between move`),
+      goal: Z(`不马上吃回，先走一步更强的威胁（常是将军），再吃回来。`, `Instead of recapturing at once, first play a stronger threat (often a check), then recapture.`),
+      why: Z(`对方以为你“只能吃回”；<b>先走一步强迫的棋</b>，对方必须先应付它，你就多赚了一步。`, `They expect an automatic recapture; <b>a forcing move first</b> must be answered, so you gain an extra move.`),
+      benefit: Z(`常常多赢一个子、改善位置，或者打乱对方的整个计算。`, `It often wins extra material, improves your position, or wrecks their whole calculation.`),
+      cost: Z(`如果你的中间着不够强，对方可能把要被吃的子撤走，你连原来的子都吃不回。`, `If your in-between move isn't forcing enough, they may rescue the piece and you can't even recapture.`),
+    },
+    {
+      title: Z(`想法：安静的好棋`, `Idea: the quiet move`),
+      goal: Z(`不将军也不吃子，走一步悄悄堵住对方所有好棋的棋。`, `Play a move that's neither check nor capture, but quietly takes away all their good options.`),
+      why: Z(`棋不只是看谁先吃；<b>限制对方的选择</b>，有时比直接进攻更有力。`, `Chess isn't only about who grabs first; <b>limiting their choices</b> can be stronger than attacking.`),
+      benefit: Z(`对方找不到任何好棋，局面慢慢变成必胜。`, `They run out of useful moves and the position slowly becomes winning.`),
+      cost: Z(`安静棋很难找，容易被忽略；给了对方一步“自由时间”，算错就被他用来反击。`, `Quiet moves are hard to spot; they also give the opponent a free move, which he'll use if you misjudged.`),
+    },
+  ],
+  'pz-mate': [
+    {
+      title: Z(`想法：进攻时找将杀`, `Idea: find the mate when attacking`),
+      goal: Z(`用“所有将军先看”的顺序，找出一步、两步、三步的将杀。`, `Look at every check first, most forcing first, to find mate in 1, 2 or 3.`),
+      why: Z(`将杀 = <b>被将军 + 王无处可逃 + 将军的子吃不掉也挡不住</b>；将军最强迫，对方选择最少，最好算。`, `Mate = <b>check + no escape + the checker can't be taken or blocked</b>; checks are the most forcing moves, so they're easiest to calculate.`),
+      benefit: Z(`将杀直接结束比赛，不管对方多多少子；还能省下大量时间。`, `Mate ends the game regardless of material, and saves lots of clock time.`),
+      cost: Z(`多步杀常要弃子；算错一步，弃掉的子就白丢，还可能被对方反杀。`, `Longer mates often need a sacrifice; miscalculate once and the material is gone, and you may get mated back.`),
+    },
+    {
+      title: Z(`想法：防守时先看对方的将杀`, `Idea: see their mate before it happens`),
+      goal: Z(`每走一步前，先看对方有没有将军和将杀威胁。`, `Before each move, check whether the opponent has checks or mating threats.`),
+      why: Z(`一位 1600 分学生 10% 的大失误是走完后被将杀；<b>多数时候不是算错，而是根本没看自己的王</b>。`, `10% of one 1600 student’s big mistakes allowed mate; <b>usually it wasn't miscalculation but not looking at his own king at all</b>.`),
+      benefit: Z(`一盘赢棋不会因为一步将杀突然输掉。`, `A won game can't be lost in one move to a mate you never saw.`),
+      cost: Z(`每步多看几秒；有时要花一步给王“透气”（h3），进攻会慢一点。`, `A few extra seconds per move, and sometimes a tempo spent on king air (h3), which slows your attack.`),
+    },
+  ],
+  'pz-endgame': [
+    {
+      title: Z(`想法：残局三问`, `Idea: the three endgame questions`),
+      goal: Z(`每道残局题先问：谁的王更积极？谁有通路兵、谁先升变？有没有楚茨文克？`, `Ask in every ending: whose king is more active? who has a passer and who queens first? is there a zugzwang?`),
+      why: Z(`子少了以后，<b>王变成进攻子</b>，兵变成“未来的后”；残局胜负多半由这三件事决定。`, `With few pieces left, <b>the king becomes a fighter</b> and pawns are future queens; these three factors decide most endings.`),
+      benefit: Z(`把学过的规则（对王、关键格、正方形）用到实战，残局不再靠感觉乱走。`, `It brings the rules you learned (opposition, key squares, the square) into real games instead of guessing.`),
+      cost: Z(`残局要算得很准，一步错就从赢变和；三问要花时间，时间紧时得提前留够。`, `Endings demand precision, and one slip turns a win into a draw; the questions take time, so save clock for them.`),
+    },
+    {
+      title: Z(`想法：楚茨文克（逼对方走坏棋）`, `Idea: zugzwang (forcing a bad move)`),
+      goal: Z(`把局面走成“对方不管走什么都会变坏”，然后把走棋权交给他。`, `Reach a position where any move they make worsens things, then hand them the move.`),
+      why: Z(`象棋不能“跳过不走”；残局里子少，<b>有时“必须走”本身就是负担</b>。`, `You can't pass in chess; with few pieces, <b>having to move can itself be a burden</b>.`),
+      benefit: Z(`不用多子，也能逼对方让出关键格或丢兵，赢下看似和棋的局面。`, `Without extra material you force them to give up a key square or a pawn, winning "drawn" positions.`),
+      cost: Z(`需要精确数清楚步数和“备用着”；算错的话，可能是你自己先陷入楚茨文克。`, `You must count moves and spare tempi exactly; get it wrong and you may be the one in zugzwang.`),
+    },
+  ],
+  'pz-fork': [
+    {
+      title: Z(`想法：捉双（一子攻两子）`, `Idea: the fork (one piece, two targets)`),
+      goal: Z(`找一个格子，让一个子同时攻击对方两个值钱或没保护的子。`, `Find a square where one piece attacks two valuable or undefended enemy pieces at once.`),
+      why: Z(`<b>对方一步只能动一个子</b>，所以只能救一个，另一个就丢了。`, `<b>The opponent can only move one piece per turn</b>, so he saves one and loses the other.`),
+      benefit: Z(`常常直接赢一个子甚至后；马的捉双挡不住，特别好用。`, `It often wins a piece or even the queen outright; knight forks can't be blocked, which makes them especially effective.`),
+      cost: Z(`捉双的格子可能不安全，捉双的子会被吃掉或困住；目标之一有保护时，可能只是换子。`, `The forking square may be unsafe, so the forking piece can be captured or trapped; if a target is defended it may just be a trade.`),
+    },
+    {
+      title: Z(`想法：带将军的捉双`, `Idea: the forking check`),
+      goal: Z(`用将军同时攻击王和另一个子。`, `Give check while also attacking another piece.`),
+      why: Z(`将军<b>必须先应</b>，对方连“反将一军”或“反吃”的时间都没有。`, `Check <b>must be answered first</b>, so they get no time for counter-threats or tricks.`),
+      benefit: Z(`几乎一定赢下第二个目标，是最可靠的一种捉双。`, `It almost always wins the second target; it's the most reliable kind of fork.`),
+      cost: Z(`常要先弃子把王或后引到捉双格；如果对方能用吃掉捉双的子来应将，就全落空。`, `It often needs a sacrifice to lure the king or queen onto the fork; if they can answer by capturing the forker, it all fails.`),
+    },
+  ],
+  'pz-pin': [
+    {
+      title: Z(`想法：牵制`, `Idea: the pin`),
+      goal: Z(`沿一条线攻击一个便宜的子，让它不敢走（后面是更贵的子或王）。`, `Attack a cheaper piece on a line so it can't move, because a more valuable piece or the king sits behind it.`),
+      why: Z(`被牵制的子一动，后面的子就丢；所以它<b>不能算保护者</b>，也逃不掉。`, `If the pinned piece moves, the one behind falls; so it <b>doesn't count as a defender</b> and can't run.`),
+      benefit: Z(`可以对它“加压”（用兵去攻击），常常赢下这个子，或让对方的防守失效。`, `You can pile up on it (attack with a pawn) and often win it, or make their defense collapse.`),
+      cost: Z(`对方可能用“解牵制”（挡、走开后面的子、反击）脱身；牵制的象常会被兵赶走或换掉。`, `They may break the pin (block, move the back piece, counterattack); the pinning bishop is often chased by pawns or traded.`),
+    },
+    {
+      title: Z(`想法：串击`, `Idea: the skewer`),
+      goal: Z(`沿一条线攻击一个贵的子（常是王或后），它走开后吃掉后面的子。`, `Attack a valuable piece (often king or queen) on a line; when it moves, take the piece behind.`),
+      why: Z(`和牵制正好相反：<b>前面的子太贵，必须走开</b>，后面便宜些的子就露出来了。`, `It's the reverse of a pin: <b>the front piece is too valuable to stay</b>, so the cheaper one behind is exposed.`),
+      benefit: Z(`常赢下车或象，在残局里用车串击王和车尤其常见。`, `It typically wins a rook or bishop; skewering king and rook is a common endgame win.`),
+      cost: Z(`如果后面的子有保护，可能只是换子；串击的子本身也可能被对方吃掉。`, `If the back piece is defended it may only be a trade, and the skewering piece itself may be capturable.`),
+    },
+  ],
+  'pz-discovered': [
+    {
+      title: Z(`想法：闪击（让开一条线）`, `Idea: the discovered attack`),
+      goal: Z(`让挡在自己车、象、后前面的子走开，露出攻击，同时让它自己再制造一个威胁。`, `Move the piece blocking your own rook, bishop or queen, unmasking an attack while the moving piece makes a second threat.`),
+      why: Z(`<b>一步棋两个威胁</b>，对方只能应付一个；对方的注意力常在走动的子身上，忘了后面的线。`, `<b>One move, two threats</b>, and they can only meet one; their eyes follow the moving piece and forget the line behind.`),
+      benefit: Z(`常赢子；闪将时走开的子可以去吃任何东西，常常赢后。`, `It usually wins material; with discovered check the moving piece can grab anything, often the queen.`),
+      cost: Z(`需要先把“炮台”摆好，对方看见了会提前躲开；走开的子落在没保护的格子上会被吃。`, `You need a battery set up first, and an alert opponent will step away; the moving piece can be lost if it lands on an unsafe square.`),
+    },
+    {
+      title: Z(`想法：引离与引入`, `Idea: deflection and attraction`),
+      goal: Z(`把对方的保护者引开（引离），或把王、后引到坏格子上（引入）。`, `Lure a defender away (deflection), or drag the king or queen onto a bad square (attraction).`),
+      why: Z(`一个子<b>同时守着好几件事</b>时，让它去做其中一件，另一件就没人管了。`, `When one piece <b>guards several things</b>, make it handle one of them and the other is left unguarded.`),
+      benefit: Z(`常常打开将杀或捉双，用一个小弃子换来大收获。`, `It often sets up a mate or a fork, turning a small sacrifice into a big gain.`),
+      cost: Z(`几乎都要弃子；对方不吃诱饵、或者另有保护者时，你就白丢了子。`, `It almost always costs material; if they decline the bait or have another defender, you've simply lost it.`),
+    },
+  ],
+  'pz-patterns': [
+    {
+      title: Z(`想法：认识经典杀法图形`, `Idea: know the classic mating pictures`),
+      goal: Z(`记住底线杀、闷杀、阿纳斯塔西亚杀、阿拉伯杀、波登杀的样子，实战中一眼认出。`, `Memorize what back-rank, smothered, Anastasia's, Arabian and Boden's mates look like, so you spot them instantly.`),
+      why: Z(`<b>认图比计算快得多</b>：强手不是算出杀法，而是先“看见”图形，再去验证。`, `<b>Recognizing beats calculating</b>: strong players don't compute mates, they first see the picture, then check it.`),
+      benefit: Z(`快棋里几秒钟就找到杀棋；也能一眼认出自己王前的同样危险。`, `In blitz you find mates in seconds, and you recognize the same danger around your own king.`),
+      cost: Z(`图形只是线索，细节（一个格子被控制、一个子能挡）不对就不成立；还是要验证。`, `A picture is only a hint; if one detail differs (a covered square, a possible block) it fails, so you still must verify.`),
+    },
+    {
+      title: Z(`想法：预防底线杀`, `Idea: prevent back-rank mate`),
+      goal: Z(`安静时走 h3（或 …h6）给王留出口，或者让一个车守住底线。`, `In a quiet moment play h3 (or …h6) for king air, or keep a rook guarding the back rank.`),
+      why: Z(`王被自己的兵堵在底线时，<b>一个车或后到底线就是将杀</b>，再大的优势也没用。`, `With the king boxed in by its own pawns, <b>one rook or queen on the back rank is mate</b>, whatever the material.`),
+      benefit: Z(`一步棋就消除最常见的杀法威胁，之后可以放心让车去进攻。`, `One move removes the most common mating threat, freeing your rooks to attack.`),
+      cost: Z(`要花一步棋（一个“速度”），而且 h3 兵也会成为对方进攻时的目标。`, `It costs a tempo, and the advanced h-pawn can become a target for their attack.`),
+    },
+  ],
+  'pz-mix': [
+    {
+      title: Z(`想法：先判断是哪种战术`, `Idea: first work out which tactic it is`),
+      goal: Z(`走之前先说出主题（捉双？牵制？杀棋？），再按这个主题找走法。`, `Before moving, name the theme (fork? pin? mate?), then look for the move that fits it.`),
+      why: Z(`实战里没人告诉你“这是捉双题”；<b>先找弱点（没保护的子、王的位置、同一线上的子），再匹配战术</b>。`, `In games nobody says "this is a fork"; <b>find the weakness first (loose pieces, king position, pieces on a line), then match a tactic</b>.`),
+      benefit: Z(`练的是实战里真正需要的“发现”能力，而不只是会解已知主题的题。`, `It trains the real-game skill of spotting tactics, not just solving puzzles whose theme you already know.`),
+      cost: Z(`比主题题难、正确率低，容易打击信心；所以要和主题题搭配着做。`, `It's harder than themed puzzles and your score drops, which can be discouraging; mix it with themed sets.`),
+    },
+    {
+      title: Z(`想法：用“每步三问”解题`, `Idea: solve with the three questions`),
+      goal: Z(`每题问：对方想干什么？我有没有将军、吃子、威胁？走完我的子都安全吗？`, `In each puzzle ask: what do they want? any checks, captures, threats? after my move, is everything safe?`),
+      why: Z(`三问覆盖了<b>防守、进攻、复查</b>三步；和下实战的思考顺序完全一样。`, `The three questions cover <b>defense, attack and a blunder check</b>, the same order you think in a real game.`),
+      benefit: Z(`做题时养成的习惯会直接带到对局里，减少漏看和失误。`, `The habit built in puzzles carries straight into games, cutting oversights and blunders.`),
+      cost: Z(`每题都走完三问会慢一些；但“慢一点但对”比“快但猜”更有用。`, `Running all three questions every time is slower, but slow and right beats fast and guessing.`),
+    },
+  ],
+  'ev-time': [
+    {
+      title: Z(`想法：时间花在关键时刻`, `Idea: spend time at critical moments`),
+      goal: Z(`开局和明显的棋快走，把时间留给威胁、交换、局面转折和弃子。`, `Play the opening and obvious moves fast; save time for threats, trades, turning points and sacrifices.`),
+      why: Z(`时间像零花钱：<b>小东西省着花，钱留给大东西</b>；一盘棋的输赢通常只取决于几个关键时刻。`, `Time is like pocket money: <b>spend little on small things, save for the big purchase</b>; a game is usually decided at a few key moments.`),
+      benefit: Z(`关键时刻有时间想清楚，也不会在最后几步因为超时或乱走输掉（一位 1600 分学生 19 局超时）。`, `You can think clearly when it matters and won't lose on time or blunder at the end (19 of one 1600 student’s losses were on time).`),
+      cost: Z(`快走的棋偶尔会漏掉东西；判断“哪步关键”本身也要练，判断错了就把时间花错地方。`, `Fast moves occasionally miss something, and judging which moment is critical takes practice; misjudge it and time goes to the wrong place.`),
+    },
+    {
+      title: Z(`想法：时间不够时只找安全的棋`, `Idea: low on time, play safe moves`),
+      goal: Z(`第 20 步时至少剩一半时间；只剩 2 分钟时，不找最好的棋，只找安全的棋。`, `Keep at least half your time at move 20; under 2 minutes, stop looking for the best move and play a safe one.`),
+      why: Z(`时间用光就算局面再好也是输；<b>一步“够好又安全”的棋，比没时间走的“最好棋”有用</b>。`, `Running out of time loses any position; <b>a safe, good-enough move beats a best move you have no time to play</b>.`),
+      benefit: Z(`赢棋局面不会在时间压力下送掉，能把优势带到终点。`, `Winning positions don't get thrown away under time pressure; you carry the advantage to the end.`),
+      cost: Z(`安全的棋可能错过更快的赢法，对方也有机会慢慢扳回来。`, `Safe moves may miss a faster win and give the opponent a chance to fight back.`),
+    },
+    {
+      title: Z(`想法：王的 10 秒检查`, `Idea: the 10-second king check`),
+      goal: Z(`每到关键时刻先查自己的王：攻击者几个、对方的将军、透气孔、对方后的距离。`, `At every critical moment, check your king first: attackers, their checks, king air, how close their queen is.`),
+      why: Z(`被将杀最常见的原因<b>不是算错，而是没看自己的王</b>（一位 1600 分学生 24 局被将杀）。`, `The most common cause of getting mated is <b>not miscalculation but not looking at your own king</b> (24 of one 1600 student’s losses were mates).`),
+      benefit: Z(`10 秒就能挡住大部分杀棋，像底线杀这种一步就输的事故基本不再发生。`, `Ten seconds stops most mates; one-move disasters like back-rank mate almost disappear.`),
+      cost: Z(`每次 10 秒累计起来要花时间；为王留透气孔（h3）也要多走一步。`, `Ten seconds each time adds up on the clock, and giving the king air (h3) costs a move.`),
+    },
+  ],
+  'ev-englund': [
+    {
+      title: Z(`想法：用 4.Bf4 保护多出的 e5 兵`, `Idea: guard the extra e5 pawn with 4.Bf4`),
+      goal: Z(`黑方 …Nc6、…Qe7 攻击 e5 两次时，用象再保护一次，守住多出来的兵。`, `When …Nc6 and …Qe7 hit e5 twice, add the bishop as a second defender and keep the extra pawn.`),
+      why: Z(`<b>数一数</b>：攻击 2 次、保护 2 次，兵就吃不掉；4.Nc3 只保护 1 次，…Nxe5 就把兵拿回去了。`, `<b>Count it</b>: attacked twice, defended twice, so it holds; 4.Nc3 leaves it defended once and …Nxe5 wins it back.`),
+      benefit: Z(`白方多一个兵，同时正常出子，拿到“坏开局”本该给你的优势（一位 1600 分学生只得 41%）。`, `White stays a pawn up while developing normally, getting the edge this bad gambit should give (one 1600 student scored only 41%).`),
+      cost: Z(`黑方会用 …Qb4+ 和 …Qxb2 换回一个兵并找花招；白方必须准确应对，不能分心。`, `Black answers with …Qb4+ and …Qxb2, regaining a pawn and setting tricks; White must reply accurately.`),
+    },
+    {
+      title: Z(`想法：先保护好自己，再贪吃`, `Idea: secure your position before grabbing more`),
+      goal: Z(`黑后吃 b2 后，走 6.Nc3 保护 c1、出子并威胁 Rb1 抓后，而不是 6.Bc3??。`, `After …Qxb2, play 6.Nc3 to cover c1, develop and threaten Rb1, not 6.Bc3??.`),
+      why: Z(`6.Bc3 看似攻击后，但 …Bb4 牵制它，换掉后 <b>c1 没人守、王被自己的子堵死</b>，…Qc1# 将杀。`, `6.Bc3 looks like it hits the queen, but …Bb4 pins it; after the trades <b>c1 is unguarded and the king is boxed in</b>, so …Qc1# mates.`),
+      benefit: Z(`躲开开局最出名的陷阱，还让黑后陷入被抓的危险，白方优势更大。`, `You sidestep the opening's most famous trap and put Black's queen in danger, so White's edge grows.`),
+      cost: Z(`要先花一步防守，不能马上“赶后”；黑后多活跃一会儿，白方得耐心。`, `It spends a move on defense instead of chasing the queen at once; Black's queen stays active a bit longer, so White needs patience.`),
+    },
+  ],
+}); })();
