@@ -520,6 +520,35 @@
     for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
   }
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
+  // 公开版：孩子专属内容加了密。顶栏（⋯ 菜单里）放“🔒 孩子专属 / 🔓 锁上”，点了输入家长密码
+  function vaultDialog() {
+    if (document.getElementById('vaultDlg')) return;
+    const d = document.createElement('div'); d.id = 'vaultDlg'; d.className = 'vaultdlg';
+    d.innerHTML = `<form class="vaultbox"><h3>🔒 ${ZL('孩子专属内容', 'Each child’s own pages')}</h3>
+      <p class="muted">${ZL('输入家长密码。这台设备输入一次就会记住，以后不用再输。', 'Enter the parent password. This device remembers it, so you only type it once.')}</p>
+      <input type="password" id="vaultPw" autocomplete="current-password" placeholder="${ZL('家长密码', 'Parent password')}">
+      <p class="vaulterr" id="vaultErr"></p>
+      <div class="btns"><button type="submit" class="pri">${ZL('打开', 'Unlock')}</button><button type="button" data-vaultx>${ZL('取消', 'Cancel')}</button></div></form>`;
+    document.body.appendChild(d);
+    const f = d.querySelector('form'), pw = d.querySelector('#vaultPw'), er = d.querySelector('#vaultErr');
+    setTimeout(() => pw.focus(), 50);
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-vaultx]')) d.remove(); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (!pw.value) return;
+      const b = f.querySelector('.pri'); b.disabled = true; er.textContent = ZL('正在打开…', 'Unlocking…');
+      try { await window.__vault.unlock(pw.value); } catch (err) { b.disabled = false; er.textContent = ZL('密码不对，再试一次。', 'Wrong password, try again.'); pw.select(); }
+    });
+  }
+  if (window.__vault && window.__vault.state !== 'none') {
+    const vb = document.createElement('button'); vb.className = 'lang'; vb.id = 'vaultBtn';
+    const open = window.__vault.state === 'open';
+    vb.textContent = open ? ZL('🔓 锁上', '🔓 Lock') : ZL('🔒 孩子专属', '🔒 Child pages');
+    vb.title = open ? ZL('这台设备不再记住家长密码', 'Forget the parent password on this device') : ZL('输入家长密码', 'Enter the parent password');
+    $('#langBtn').before(vb);
+    vb.addEventListener('click', () => { if (open) { if (confirm(ZL('锁上以后，这台设备要重新输入家长密码才能看到孩子专属内容。确定吗？', 'After locking, this device needs the parent password again. Lock now?'))) window.__vault.lock(); } else vaultDialog(); });
+  }
+  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href="#vault"]'); if (a) { e.preventDefault(); e.stopPropagation(); vaultDialog(); } }, true);
+
   // 手机/平板：顶栏左边的“‹ 返回”，右边的“⋯”收起 A− A+ EN 这些不常用的按钮
   $('#backBtn').addEventListener('click', () => goBack());
   $('#moreBtn').addEventListener('click', (e) => { e.stopPropagation(); document.querySelector('.top-r').classList.toggle('open'); });
@@ -1640,6 +1669,7 @@
   ];
   const LIB = [
     ...SECTIONS.filter((S) => S.learner).map((S) => ['me', S.id, '👦', S.name, S.blurb || S.name]),
+    ...(window.__vault && window.__vault.state === 'locked' ? [['me', '#vault', '🔒', Z('孩子专属内容', 'Each child’s own pages'), Z('对局体检、错题本、按弱点排好的学习路线。要输入家长密码；这台设备输入一次就记住。', 'Game check-ups, mistake notebooks and weakness-ordered study paths. Needs the parent password; this device remembers it.')]] : []),
     ['learn', 'principles', '📜', Z('棋理', 'Principles'), Z('102 条棋理，每条有目标、为什么、好处、坏处和出处。先从这里打基础。', '102 principles, each with goal, why, benefit, cost and source. Build the foundation here.')],
     ['learn', 'openings', '♟', Z('开局', 'Openings'), Z('正在用的开局（每一步为什么）、开局之后的计划卡、对方很懂时怎么办。', 'His openings move by move, plan cards for after the opening, and what to do against prepared opponents.')],
     ['learn', '#masters', '🏆', Z('大师开局库', 'Master opening library'), Z('大师们在每个局面最常走什么、胜率多少；范例对局和“猜着法”训练。', 'What masters play in each position and how it scores; model games and guess-the-move training.')],
@@ -1655,7 +1685,7 @@
     ['ref', '#refs', '📚', Z('参考书目', 'References'), Z('这些棋理出自哪些经典书，以及怎么检查它们是对的。', 'Which classic books the principles come from, and how they were checked.')],
     ['ref', 'rules', '📏', Z('规则', 'Rules'), Z('给爸爸的零基础规则课：棋子怎么走、特殊规则、记谱。', 'Rules from zero for Dad: how pieces move, special rules, notation.')],
     ['ref', 'blind', '🙈', Z('盲棋', 'Blindfold'), Z('不看棋盘也能想象局面：帮助计算。', 'Picture the board without seeing it: helps calculation.')],
-  ].filter(([, id]) => id === '#masters' ? !!window.MASTERS : id.startsWith('#') ? LESSONS[id.slice(1)] || ['#think', '#postgame', '#log', '#board'].includes(id) : SECTIONS.some((S) => S.id === id));
+  ].filter(([, id]) => id === '#vault' ? true : id === '#masters' ? !!window.MASTERS : id.startsWith('#') ? LESSONS[id.slice(1)] || ['#think', '#postgame', '#log', '#board'].includes(id) : SECTIONS.some((S) => S.id === id));
   for (const S of SECTIONS) if (!S.special && !LIB.some(([, id]) => id === S.id)) LIB.push(['ref', S.id, '📂', S.name, S.blurb || S.name]);
   function renderLibrary() {
     let h = `<h1>${ZL('资料库', 'Library')}</h1><p>${ZL('所有内容都在这里。每天学什么，看“今天”就够了；想查某一类内容时再来这里。', 'Everything lives here. For what to study each day, “Today” is enough; come here to look something up.')}</p>`;
