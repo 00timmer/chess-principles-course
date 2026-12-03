@@ -521,31 +521,32 @@
   }
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
   // 公开版：孩子专属内容加了密。顶栏（⋯ 菜单里）放“🔒 孩子专属 / 🔓 锁上”，点了输入家长密码
+  const zl = (zh, en) => (lang === 'zh' ? zh : en); // 这里比 ZL 定义得早，不能用 ZL
   function vaultDialog() {
     if (document.getElementById('vaultDlg')) return;
     const d = document.createElement('div'); d.id = 'vaultDlg'; d.className = 'vaultdlg';
-    d.innerHTML = `<form class="vaultbox"><h3>🔒 ${ZL('孩子专属内容', 'Each child’s own pages')}</h3>
-      <p class="muted">${ZL('输入家长密码。这台设备输入一次就会记住，以后不用再输。', 'Enter the parent password. This device remembers it, so you only type it once.')}</p>
-      <input type="password" id="vaultPw" autocomplete="current-password" placeholder="${ZL('家长密码', 'Parent password')}">
+    d.innerHTML = `<form class="vaultbox"><h3>🔒 ${zl('孩子专属内容', 'Each child’s own pages')}</h3>
+      <p class="muted">${zl('输入家长密码。这台设备输入一次就会记住，以后不用再输。', 'Enter the parent password. This device remembers it, so you only type it once.')}</p>
+      <input type="password" id="vaultPw" autocomplete="current-password" placeholder="${zl('家长密码', 'Parent password')}">
       <p class="vaulterr" id="vaultErr"></p>
-      <div class="btns"><button type="submit" class="pri">${ZL('打开', 'Unlock')}</button><button type="button" data-vaultx>${ZL('取消', 'Cancel')}</button></div></form>`;
+      <div class="btns"><button type="submit" class="pri">${zl('打开', 'Unlock')}</button><button type="button" data-vaultx>${zl('取消', 'Cancel')}</button></div></form>`;
     document.body.appendChild(d);
     const f = d.querySelector('form'), pw = d.querySelector('#vaultPw'), er = d.querySelector('#vaultErr');
     setTimeout(() => pw.focus(), 50);
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-vaultx]')) d.remove(); });
     f.addEventListener('submit', async (e) => {
       e.preventDefault(); if (!pw.value) return;
-      const b = f.querySelector('.pri'); b.disabled = true; er.textContent = ZL('正在打开…', 'Unlocking…');
-      try { await window.__vault.unlock(pw.value); } catch (err) { b.disabled = false; er.textContent = ZL('密码不对，再试一次。', 'Wrong password, try again.'); pw.select(); }
+      const b = f.querySelector('.pri'); b.disabled = true; er.textContent = zl('正在打开…', 'Unlocking…');
+      try { await window.__vault.unlock(pw.value); } catch (err) { b.disabled = false; er.textContent = zl('密码不对，再试一次。', 'Wrong password, try again.'); pw.select(); }
     });
   }
   if (window.__vault && window.__vault.state !== 'none') {
     const vb = document.createElement('button'); vb.className = 'lang'; vb.id = 'vaultBtn';
     const open = window.__vault.state === 'open';
-    vb.textContent = open ? ZL('🔓 锁上', '🔓 Lock') : ZL('🔒 孩子专属', '🔒 Child pages');
-    vb.title = open ? ZL('这台设备不再记住家长密码', 'Forget the parent password on this device') : ZL('输入家长密码', 'Enter the parent password');
+    vb.textContent = open ? zl('🔓 锁上', '🔓 Lock') : zl('🔒 孩子专属', '🔒 Child pages');
+    vb.title = open ? zl('这台设备不再记住家长密码', 'Forget the parent password on this device') : zl('输入家长密码', 'Enter the parent password');
     $('#langBtn').before(vb);
-    vb.addEventListener('click', () => { if (open) { if (confirm(ZL('锁上以后，这台设备要重新输入家长密码才能看到孩子专属内容。确定吗？', 'After locking, this device needs the parent password again. Lock now?'))) window.__vault.lock(); } else vaultDialog(); });
+    vb.addEventListener('click', () => { if (open) { if (confirm(zl('锁上以后，这台设备要重新输入家长密码才能看到孩子专属内容。确定吗？', 'After locking, this device needs the parent password again. Lock now?'))) window.__vault.lock(); } else vaultDialog(); });
   }
   document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href="#vault"]'); if (a) { e.preventDefault(); e.stopPropagation(); vaultDialog(); } }, true);
 
