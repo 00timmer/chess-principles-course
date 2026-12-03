@@ -337,15 +337,25 @@
     return showSpecial('today');
   }
 
-  window.addEventListener('hashchange', route);
-  function setHash(h) { if (decodeURIComponent(location.hash.slice(1)) !== h) history.pushState(null, '', '#' + h); }
+  // 自己记一个页码：知道“返回/前进”还有没有页可去（左右滑动翻页要用）
+  const hn = { cur: 0, top: 0 };
+  try { const s0 = history.state && history.state.hn; if (typeof s0 === 'number') hn.cur = hn.top = s0; else history.replaceState({ hn: 0 }, ''); } catch (e) {}
+  function pushNav(url) { hn.top = ++hn.cur; history.pushState({ hn: hn.cur }, '', url); }
+  window.__hn = hn;
+  window.addEventListener('hashchange', () => {
+    const s1 = history.state && history.state.hn;
+    if (typeof s1 === 'number') hn.cur = s1;
+    else { hn.top = ++hn.cur; try { history.replaceState({ hn: hn.cur }, ''); } catch (e) {} }
+    route();
+  });
+  function setHash(h) { if (decodeURIComponent(location.hash.slice(1)) !== h) pushNav('#' + h); }
 
   function showSpecial(id, fromToday) {
     st.focus = null; document.body.classList.remove('focus');
     st.fromToday = !!fromToday && id !== 'today';
     st.section = id; st.lesson = null; st.P = null; st.active = -1;
     document.body.classList.add('wide');
-    if (id === 'today') { if (location.hash) history.pushState(null, '', location.pathname + location.search); }
+    if (id === 'today') { if (location.hash) pushNav(location.pathname + location.search); }
     else setHash(id);
     document.body.classList.remove('nav-open');
     renderTabs(); renderNav();
@@ -2837,5 +2847,49 @@
       if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 'next' : 'prev');
     });
+    // 整个页面：向右滑 = 返回上一页，向左滑 = 前进（像手机一样）。棋盘、表格、标签栏上不算。
+    const hint = document.createElement('div'); hint.className = 'swipehint'; document.body.appendChild(hint);
+    const skip = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (n.matches && n.matches('.board, .board-wrap, .mini-wrap, .tabs, input, textarea, select, .dragghost, svg')) return true;
+        if (n.scrollWidth > n.clientWidth + 4) { const ox = getComputedStyle(n).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+      }
+      return false;
+    };
+    let ps = null;
+    const canBack = () => window.__hn.cur > 0 || st.section !== 'today' || !!st.lesson;
+    const canFwd = () => window.__hn.cur < window.__hn.top;
+    const hide = () => { hint.className = 'swipehint'; hint.style.transform = ''; };
+    document.addEventListener('touchstart', (e) => {
+      ps = null;
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.clientX < 22 || t.clientX > innerWidth - 22) return; // 屏幕边缘留给浏览器自己的返回手势
+      if (skip(e.target)) return;
+      ps = { x: t.clientX, y: t.clientY, t: Date.now(), dir: 0 };
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!ps) return;
+      if (e.touches.length !== 1) { ps = null; hide(); return; }
+      const t = e.touches[0], dx = t.clientX - ps.x, dy = t.clientY - ps.y;
+      if (!ps.dir) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { ps = null; return; } // 在上下滚动
+        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.5) ps.dir = dx > 0 ? 1 : -1; else return;
+      }
+      const ok = ps.dir > 0 ? canBack() : canFwd();
+      const k = Math.min(1, Math.abs(dx) / 90);
+      ps.ok = ok && k >= 1 && Math.sign(dx) === ps.dir;
+      hint.className = 'swipehint on ' + (ps.dir > 0 ? 'l' : 'r') + (ok ? '' : ' no') + (ps.ok ? ' go' : '');
+      hint.textContent = ps.dir > 0 ? '‹' : '›';
+      hint.style.transform = `translateY(-50%) translateX(${ps.dir * (k * 56 - 56)}px) scale(${0.7 + 0.3 * k})`;
+    }, { passive: true });
+    const tend = () => {
+      if (!ps) return; const p = ps; ps = null; hide();
+      if (!p.dir || !p.ok || Date.now() - p.t > 1200) return;
+      if (p.dir > 0) { if (window.__hn.cur > 0) history.back(); else showSpecial('today'); }
+      else history.forward();
+    };
+    document.addEventListener('touchend', tend, { passive: true });
+    document.addEventListener('touchcancel', () => { ps = null; hide(); }, { passive: true });
   })();
 })();

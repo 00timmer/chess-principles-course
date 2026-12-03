@@ -707,3 +707,10 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 }
 .ctrl .count .kbt { display: none; }
 @media (pointer: coarse) { .ctrl .count .kb { display: none; } .ctrl .count .kbt { display: inline; } }
+
+/* 左右滑动翻页时屏幕边上出现的箭头 */
+.swipehint { position: fixed; top: 50%; z-index: 60; width: 52px; height: 52px; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 2.2rem; line-height: 1; padding-bottom: 4px; box-sizing: border-box; background: var(--paper); color: var(--accent); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.18); pointer-events: none; transition: background .12s, color .12s; }
+.swipehint.on { display: flex; }
+.swipehint.l { left: 10px; } .swipehint.r { right: 10px; }
+.swipehint.go { background: var(--accent); color: var(--paper); }
+.swipehint.no { opacity: .35; }
