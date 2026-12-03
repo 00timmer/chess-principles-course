@@ -73,9 +73,11 @@
   async function cloudStart() {
     if (!window.claude || !window.claude.use) return;
     let db = null, user = null;
-    try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (err) { return; }
-    const uid = user && await user.id();
-    if (!db || !uid) { showCloud(); return; }
+    // 没登录 claude.ai 时，claude.ai 会在页面最下面盖一个 “Sign in to see this artifact's data” 的框：把底部标签栏抬到它上面
+    try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (err) { document.body.classList.add('signedout'); return; }
+    let uid = null; try { uid = user && await user.id(); } catch (e) { /* 没登录 */ }
+    if (!db || !uid) { document.body.classList.add('signedout'); showCloud(); return; }
+    document.body.classList.remove('signedout');
     cloud.db = db; cloud.uid = uid; cloud.state = 'connecting'; showCloud();
     let changed = false;
     try {
@@ -486,6 +488,37 @@
   const stepZoom = (d) => { const k = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + d)); if (ZOOMS[k] === zoom) return; zoom = ZOOMS[k]; store.set('mastery-zoom', zoom); applyZoom(zoom); if (d < 0 || zoom < 1) setTimeout(() => location.reload(), 30); else if (typeof setTopH === 'function') setTimeout(setTopH, 0); };
   if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => stepZoom(1));
   if ($('#zoomOut')) $('#zoomOut').addEventListener('click', () => stepZoom(-1));
+  // 双指放大/缩小：不让 Safari 把整个页面（连底部标签栏）一起放大，改成只放大内容的字号并重新排版
+  {
+    let pz = null;
+    const badge = document.createElement('div'); badge.className = 'zoombadge'; document.body.appendChild(badge);
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const setZ = (z) => {
+      if (z === zoom) return;
+      const de = document.documentElement, r = scrollY / Math.max(1, de.scrollHeight);
+      zoom = z; applyZoom(z); scrollTo(0, r * de.scrollHeight);
+    };
+    document.addEventListener('touchstart', (e) => { if (e.touches.length === 2) pz = { d: dist(e.touches) || 1, z0: zoom }; }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!pz || e.touches.length !== 2) return;
+      e.preventDefault();
+      const want = pz.z0 * dist(e.touches) / pz.d;
+      let best = ZOOMS[0]; for (const z of ZOOMS) if (Math.abs(z - want) < Math.abs(best - want)) best = z;
+      setZ(best);
+      badge.textContent = `${lang === 'zh' ? '字号' : 'Text'} ${Math.round(zoom * 100)}%`; badge.classList.add('on');
+    }, { passive: false });
+    const end = () => {
+      if (!pz) return; const z0 = pz.z0; pz = null;
+      setTimeout(() => badge.classList.remove('on'), 500);
+      if (zoom === z0) return;
+      store.set('mastery-zoom', zoom);
+      if (zoom < z0) setTimeout(() => location.reload(), 300); // 和 A− 一样：iPad 缩小后要重画一次
+      else setTimeout(setTopH, 0);
+    };
+    document.addEventListener('touchend', (e) => { if (e.touches.length < 2) end(); }, { passive: true });
+    document.addEventListener('touchcancel', end, { passive: true });
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+  }
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
   // 手机/平板：顶栏左边的“‹ 返回”，右边的“⋯”收起 A− A+ EN 这些不常用的按钮
   $('#backBtn').addEventListener('click', () => goBack());

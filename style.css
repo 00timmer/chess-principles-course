@@ -741,3 +741,15 @@ main.layout.pg-l { animation: pgL .26s cubic-bezier(.2,.8,.2,1); }
   body.hdr-hide .nav, body.hdr-hide .board-panel { top: 12px; }
   .focusbar, .nav, .board-panel { transition: top .25s ease; }
 }
+
+/* 双指缩放：只改内容字号，页面本身不放大（底部标签栏保持原大小） */
+@media (pointer: coarse) { html, body { touch-action: pan-x pan-y; } }
+.zoombadge { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 70; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: var(--paper); font-size: 1.1rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.zoombadge.on { opacity: .9; }
+
+/* 没登录时 claude.ai 的登录提示框在最底下：标签栏让开它 */
+@media (pointer: coarse) {
+  body.signedout .tabs { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body.signedout { padding-bottom: calc(146px + env(safe-area-inset-bottom, 0px)); }
+  body.signedout .resume { bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
+}
