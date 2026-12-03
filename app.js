@@ -394,7 +394,7 @@
   function todayBar(text, back) {
     let bar = document.getElementById('focusBar');
     if (!bar) { bar = document.createElement('div'); bar.id = 'focusBar'; bar.className = 'focusbar'; $('#lesson').prepend(bar); }
-    const T0 = { review: ZL('🔁 今天的复习', '🔁 Today’s review'), think: ZL('⏱ 出声思考', '⏱ Think-aloud'), pregame: ZL('📣 赛前口诀', '📣 Pre-game'), postgame: ZL('✍ 赛后复盘', '✍ Post-game review') };
+    const T0 = { review: ZL('🔁 今天的复习', '🔁 Today’s review'), think: ZL('⏱ 出声思考', '⏱ Think-aloud'), pregame: ZL('📣 赛前口诀', '📣 Pre-game'), postgame: ZL('✍ 赛后复盘', '✍ Post-game review'), board: ZL('♟ 棋盘', '♟ Board'), library: ZL('📚 资料库', '📚 Library'), masters: ZL('🏆 大师开局库', '🏆 Master openings'), map: ZL('🗺️ 思维导图', '🗺️ Mind map'), log: ZL('📊 学习记录', '📊 Study log'), saves: ZL('💾 存档', '💾 Saves') };
     const bk = back || 'today';
     bar.innerHTML = `<span>${text || T0[st.section] || ''}</span><button data-gosp="${bk}" ${bk !== 'today' ? 'data-keep="1"' : ''}>← ${bk === 'pregame' ? ZL('回到赛前准备', 'Back to pre-game') : ZL('回到今天', 'Back to Today')}</button>`;
   }
@@ -425,7 +425,8 @@
     $('#tabs').innerHTML = SECTIONS.filter((S) => primary.includes(S.id) || S.id === cur).map((S) => {
       let badge = '';
       if (S.id === 'review') { const n = todayCount(); if (n) badge = `<span class="badge">${n}</span>`; }
-      return `<button data-sec="${S.id}" class="${S.id === cur ? 'on' : ''}">${T(S.name)}${badge}</button>`;
+      const icon = { today: '☀️', review: '🔁', library: '📚', map: '🗺️', pregame: '⏰' }[S.id] || (S.learner ? '👦' : '♞');
+      return `<button data-sec="${S.id}" class="${S.id === cur ? 'on' : ''}"><span class="ti">${icon}</span><span class="tl">${T(S.name)}</span>${badge}</button>`;
     }).join('');
     // 窄屏标签放不下时，把当前标签滑到看得见的地方（只滑标签这一行，不动页面）
     const tb = $('#tabs'), on = tb.querySelector('.on');
@@ -2388,7 +2389,7 @@
     let h = '';
     if (P.mode === 'example') {
       const n = P.states.length - 1;
-      if (n > 0) h += `<div class="ctrl"><button data-step="first" ${P.step === 0 ? 'disabled' : ''}>⏮</button><button data-step="prev" ${P.step === 0 ? 'disabled' : ''}>◀</button><button data-step="next" ${P.step === n ? 'disabled' : ''}>▶</button><button data-step="last" ${P.step === n ? 'disabled' : ''}>⏭</button><button data-act="blind" class="${st.blind ? 'on' : ''}" title="${t('blind')}">🙈</button><span class="count">${t('stepOf', P.step, n)}<span class="kb">${t('kb')}</span></span></div>`;
+      if (n > 0) h += `<div class="ctrl"><button data-step="first" ${P.step === 0 ? 'disabled' : ''}>⏮</button><button data-step="prev" ${P.step === 0 ? 'disabled' : ''}>◀</button><button data-step="next" ${P.step === n ? 'disabled' : ''}>▶</button><button data-step="last" ${P.step === n ? 'disabled' : ''}>⏭</button><button data-act="blind" class="${st.blind ? 'on' : ''}" title="${t('blind')}">🙈</button><span class="count">${t('stepOf', P.step, n)}<span class="kb">${t('kb')}</span><span class="kbt">${ZL(' · 左右滑棋盘也可以', ' · or swipe the board')}</span></span></div>`;
       const mv = P.step === 0 ? null : P.b.moves[P.step - 1];
       const note = P.step === 0 ? T(P.b.note) : T(mv[1]);
       const label = P.step === 0 ? '' : `<span class="mv">${moveNo(P, P.step - 1)}${P.sans[P.step - 1]}</span>`;
@@ -2787,4 +2788,54 @@
   renderTabs();
   route();
   cloudStart();
+
+  /* ---------- 触屏操作（参考 chess.com）：拖动棋子走棋；例子棋盘左右滑动看上一步/下一步 ----------
+   * 拖动 = 先点起点格、再点终点格，所以所有棋盘（课文、复习、摆棋、大师库）都直接能用，走法规则不用改。 */
+  (() => {
+    let d = null;
+    const keyOf = (el) => (el.dataset.sq != null ? ['data-sq', el.dataset.sq] : ['data-msq', el.dataset.msq]);
+    const find = (attr, v) => document.querySelector(`[${attr}="${v}"]`);
+    document.addEventListener('pointerdown', (e) => {
+      if (e.button > 0 || d) return;
+      const sq = e.target.closest && e.target.closest('.sq.click'); if (!sq || !sq.querySelector('.pc')) return;
+      d = { x: e.clientX, y: e.clientY, key: keyOf(sq), on: false, ghost: null, size: sq.getBoundingClientRect().width };
+    }, true);
+    document.addEventListener('pointermove', (e) => {
+      if (!d) return;
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+        const from = find(...d.key); if (!from) { d = null; return; }
+        const pc = from.querySelector('.pc'); if (!pc) { d = null; return; }
+        const g = document.createElement('div'); g.className = 'dragghost ' + (pc.classList.contains('w') ? 'w' : 'b');
+        g.textContent = pc.textContent; g.style.width = g.style.height = d.size + 'px'; g.style.fontSize = getComputedStyle(pc).fontSize;
+        from.click(); // 选中这个子，显示能走的格子
+        document.body.appendChild(g); d.ghost = g; d.on = true;
+        const f2 = find(...d.key); if (f2) f2.classList.add('dragfrom');
+      }
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      e.preventDefault();
+    }, { passive: false });
+    const end = (e, cancel) => {
+      if (!d) return;
+      const was = d; d = null;
+      if (!was.on) return;
+      was.ghost.remove();
+      const f2 = find(...was.key); if (f2) f2.classList.remove('dragfrom');
+      if (cancel) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), to = el && el.closest('[data-sq],[data-msq]');
+      if (to && keyOf(to)[1] !== was.key[1] && keyOf(to)[0] === was.key[0]) to.click();
+      window.__dragJustEnded = Date.now();
+    };
+    document.addEventListener('pointerup', (e) => end(e, false), true);
+    document.addEventListener('pointercancel', (e) => end(e, true), true);
+    // 拖完松手时浏览器还会补一个 click，挡掉，免得又选中/取消选中
+    document.addEventListener('click', (e) => { if (window.__dragJustEnded && Date.now() - window.__dragJustEnded < 350 && e.isTrusted) { e.stopPropagation(); e.preventDefault(); window.__dragJustEnded = 0; } }, true);
+    // 例子（能一步步看的棋盘）：在棋盘上左右滑动 = 上一步 / 下一步
+    let sw = null;
+    $('#boardPanel').addEventListener('pointerdown', (e) => { if (st.P && st.P.mode === 'example' && e.target.closest('.board-wrap')) sw = { x: e.clientX, y: e.clientY }; });
+    $('#boardPanel').addEventListener('pointerup', (e) => {
+      if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 'next' : 'prev');
+    });
+  })();
 })();
