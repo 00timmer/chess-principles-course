@@ -714,3 +714,30 @@ body.wide .lesson, body.focus .lesson { grid-column: 1 / -1; }
 .swipehint.l { left: 10px; } .swipehint.r { right: 10px; }
 .swipehint.go { background: var(--accent); color: var(--paper); }
 .swipehint.no { opacity: .35; }
+
+/* 换页动画 */
+@keyframes pgR { from { transform: translateX(56px); opacity: .25; } to { transform: none; opacity: 1; } }
+@keyframes pgL { from { transform: translateX(-56px); opacity: .25; } to { transform: none; opacity: 1; } }
+main.layout.pg-r { animation: pgR .26s cubic-bezier(.2,.8,.2,1); }
+main.layout.pg-l { animation: pgL .26s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { main.layout.pg-r, main.layout.pg-l { animation: none; } }
+/* 返回按钮和“⋯”只在手机/平板上出现 */
+.backbtn, .morebtn { display: none; }
+@media (pointer: coarse) {
+  .top { padding: 6px 12px; transition: top .25s ease; }
+  .top-l { gap: 4px; }
+  .backbtn { display: inline-flex; visibility: hidden; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: none; color: var(--accent); font-size: 2.2rem; line-height: 1; padding: 0 0 4px; border-radius: 12px; }
+  body.canback .backbtn { visibility: visible; }
+  .backbtn:active, .morebtn:active { background: var(--accent-soft); }
+  .brand { font-size: 1rem; }
+  .morebtn { display: inline-flex; grid-area: r; justify-self: end; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--paper); border-radius: 12px; font-size: 1.4rem; color: var(--ink); }
+  .top-r { display: none !important; }
+  .top-r.open { display: flex !important; position: absolute; right: 12px; top: calc(100% + 6px); flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.16); z-index: 50; }
+  .top-r.open .lang, .top-r.open .publink { min-height: 44px; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 1rem; padding: 0 18px; }
+  .top-r.open .publink span { display: inline !important; }
+  /* 往下滚：顶栏藏起来 */
+  body.hdr-hide .top { top: calc(-1 * var(--topH, 60px) - 8px); }
+  body.hdr-hide .focusbar { top: env(safe-area-inset-top, 0px) !important; }
+  body.hdr-hide .nav, body.hdr-hide .board-panel { top: 12px; }
+  .focusbar, .nav, .board-panel { transition: top .25s ease; }
+}

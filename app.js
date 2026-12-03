@@ -340,13 +340,26 @@
   // 自己记一个页码：知道“返回/前进”还有没有页可去（左右滑动翻页要用）
   const hn = { cur: 0, top: 0 };
   try { const s0 = history.state && history.state.hn; if (typeof s0 === 'number') hn.cur = hn.top = s0; else history.replaceState({ hn: 0 }, ''); } catch (e) {}
-  function pushNav(url) { hn.top = ++hn.cur; history.pushState({ hn: hn.cur }, '', url); }
+  // 换页动画：往前走从右边滑进来，返回从左边滑进来（同一课里换一步不算换页）
+  const pgOf = (h) => decodeURIComponent(h.replace(/^[^#]*#?/, '')).split('@')[0];
+  let lastPg = pgOf(location.hash);
+  function pageAnim(dir, newPg) {
+    if (newPg === lastPg) return; lastPg = newPg;
+    const m = document.querySelector('main.layout'); if (!m) return;
+    m.style.transform = ''; m.style.opacity = '';
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    m.classList.remove('pg-r', 'pg-l'); void m.offsetWidth; m.classList.add(dir < 0 ? 'pg-l' : 'pg-r');
+  }
+  const updBack = () => document.body.classList.toggle('canback', hn.cur > 0 || (st.section && st.section !== 'today') || !!st.lesson);
+  function pushNav(url) { hn.top = ++hn.cur; history.pushState({ hn: hn.cur }, '', url); pageAnim(1, pgOf(url.includes('#') ? url : '')); updBack(); }
+  function goBack() { if (hn.cur > 0) history.back(); else if (st.section !== 'today' || st.lesson) showSpecial('today'); }
   window.__hn = hn;
   window.addEventListener('hashchange', () => {
-    const s1 = history.state && history.state.hn;
+    const s1 = history.state && history.state.hn, was = hn.cur;
     if (typeof s1 === 'number') hn.cur = s1;
     else { hn.top = ++hn.cur; try { history.replaceState({ hn: hn.cur }, ''); } catch (e) {} }
-    route();
+    pageAnim(hn.cur < was ? -1 : 1, pgOf(location.hash));
+    route(); updBack();
   });
   function setHash(h) { if (decodeURIComponent(location.hash.slice(1)) !== h) pushNav('#' + h); }
 
@@ -474,6 +487,22 @@
   if ($('#zoomBtn')) $('#zoomBtn').addEventListener('click', () => stepZoom(1));
   if ($('#zoomOut')) $('#zoomOut').addEventListener('click', () => stepZoom(-1));
   $('#homeBtn').addEventListener('click', () => { st.focus = null; showSpecial('today'); });
+  // 手机/平板：顶栏左边的“‹ 返回”，右边的“⋯”收起 A− A+ EN 这些不常用的按钮
+  $('#backBtn').addEventListener('click', () => goBack());
+  $('#moreBtn').addEventListener('click', (e) => { e.stopPropagation(); document.querySelector('.top-r').classList.toggle('open'); });
+  // iPad 上点空白处不会触发 click，所以用 pointerdown；点菜单里的链接/EN 照常生效后再关
+  document.addEventListener('pointerdown', (e) => { const r = document.querySelector('.top-r.open'); if (r && !e.target.closest('.top-r, #moreBtn')) r.classList.remove('open'); }, true);
+  document.addEventListener('click', (e) => { const r = document.querySelector('.top-r.open'); if (r && e.target.closest('#langBtn, .publink')) r.classList.remove('open'); });
+  // 往下滚动时把顶栏藏起来，往上滚一点就出来（像 Safari 和 chess.com）
+  { let ly = scrollY;
+    addEventListener('scroll', () => {
+      const y = scrollY, coarse = matchMedia('(pointer: coarse)').matches;
+      if (Math.abs(y - ly) > 30) { const r = document.querySelector('.top-r.open'); if (r) r.classList.remove('open'); }
+      if (!coarse || y < 80) document.body.classList.remove('hdr-hide');
+      else if (y > ly + 6) document.body.classList.add('hdr-hide');
+      else if (y < ly - 6) document.body.classList.remove('hdr-hide');
+      ly = y;
+    }, { passive: true }); }
   $('#menuBtn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   // 目录打开时，点目录以外的任何地方就关闭目录
   document.addEventListener('pointerdown', (e) => {
@@ -2796,7 +2825,7 @@
 
   /* ---------- 启动 ---------- */
   renderTabs();
-  route();
+  route(); updBack();
   cloudStart();
 
   /* ---------- 触屏操作（参考 chess.com）：拖动棋子走棋；例子棋盘左右滑动看上一步/下一步 ----------
@@ -2859,7 +2888,11 @@
     let ps = null;
     const canBack = () => window.__hn.cur > 0 || st.section !== 'today' || !!st.lesson;
     const canFwd = () => window.__hn.cur < window.__hn.top;
-    const hide = () => { hint.className = 'swipehint'; hint.style.transform = ''; };
+    const hide = () => {
+      hint.className = 'swipehint'; hint.style.transform = '';
+      const mn = document.querySelector('main.layout');
+      if (mn && mn.style.transform) { mn.style.transition = 'transform .2s, opacity .2s'; mn.style.transform = ''; mn.style.opacity = ''; setTimeout(() => { mn.style.transition = ''; }, 220); }
+    };
     document.addEventListener('touchstart', (e) => {
       ps = null;
       if (e.touches.length !== 1) return;
@@ -2881,13 +2914,14 @@
       ps.ok = ok && k >= 1 && Math.sign(dx) === ps.dir;
       hint.className = 'swipehint on ' + (ps.dir > 0 ? 'l' : 'r') + (ok ? '' : ' no') + (ps.ok ? ' go' : '');
       hint.textContent = ps.dir > 0 ? '‹' : '›';
+      const mn = document.querySelector('main.layout');
+      if (mn && ok) { mn.style.transition = 'none'; mn.style.transform = `translateX(${dx * 0.25}px)`; mn.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 600)); }
       hint.style.transform = `translateY(-50%) translateX(${ps.dir * (k * 56 - 56)}px) scale(${0.7 + 0.3 * k})`;
     }, { passive: true });
     const tend = () => {
       if (!ps) return; const p = ps; ps = null; hide();
       if (!p.dir || !p.ok || Date.now() - p.t > 1200) return;
-      if (p.dir > 0) { if (window.__hn.cur > 0) history.back(); else showSpecial('today'); }
-      else history.forward();
+      if (p.dir > 0) goBack(); else history.forward();
     };
     document.addEventListener('touchend', tend, { passive: true });
     document.addEventListener('touchcancel', () => { ps = null; hide(); }, { passive: true });
