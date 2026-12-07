@@ -18,7 +18,7 @@
     ['漏子', 'blunder', 'hanging', '挂子'], ['思考', 'thinking', 'think', '思路'], ['大师', 'master', 'masters'], ['视频', 'video', 'videos'], ['书', 'book', 'books', '参考书目', 'references'],
   ];
   const CJK = /[㐀-鿿]/;
-  const strip = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
+  const strip = (s) => String(s || '').replace(/\{\{[\w-]+\}\}/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
   const T2 = (o) => (o && typeof o === 'object' ? `${o.zh || ''} ${o.en || ''}` : String(o || ''));
   let ITEMS = [];
 

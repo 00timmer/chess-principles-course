@@ -3,7 +3,7 @@
 // 钥匙只存在这台设备的浏览器里（localStorage），“锁上”就删掉。
 (function () {
   const PUB = ["engine.js", "kpk.js", "lessons.js", "lessons-core.js", "lessons-evan.js", "lessons-puzzles.js", "puzzles.js", "mindmap-why.js", "lessons-puzzles2.js", "principles-db.js", "principles-db2.js", "principles-x1.js", "principles-x2.js", "principles-x3.js", "lessons-principles.js", "lessons-repertoire.js", "lessons-gen-contest.js", "lessons-gen-castle.js", "lessons-gen-kp.js", "lessons-gen-rook.js", "lessons-gen-minor.js", "lessons-gen-strat1.js", "lessons-gen-strat2.js", "lessons-gen-prepared.js", "lessons-gen-french.js", "lessons-gen-clock.js", "lessons-gen-count.js", "lessons-gen-routine.js", "lessons-gen-plancards.js", "lessons-pzlinks.js", "tables-c.js", "tables-d.js", "references.js", "xref.js", "whymatch.js", "pregame.js", "course.js", "videos.js", "masters.js", "srs.js", "search.js", "ai-config.js", "app.js"];
-  const VER = '202612070957';
+  const VER = '202612070958';
   const KEY = 'vault-key';
   const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const toB64 = (u) => btoa(String.fromCharCode(...new Uint8Array(u)));
