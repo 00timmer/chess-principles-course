@@ -1933,10 +1933,11 @@
     const turn = { q, a: null }; ask.hist.push(turn); if (ask.hist.length > 4) ask.hist.shift();
     askRemember(q);
     askRender(); document.getElementById('askBody').scrollTop = 0;
+    if (/claudeusercontent|claude\.ai/.test(location.hostname)) { turn.err = ZL('私人版（claude.ai）不能连外面的 AI，要问 AI 请用 GitHub 版。下面是搜索结果。', 'The claude.ai version can’t reach the AI; use the GitHub version to ask. Search results below.'); return askRender(); }
     if (!window.AI_URL) { turn.err = ZL('AI 还没接上（需要先部署中转服务）。下面是搜索结果。', 'AI isn’t connected yet. Search results below.'); return askRender(); }
     try {
       const r = await fetch(window.AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-        q, lang, hits: hits.map((it) => ({ id: it.id, t: SEARCH.strip(askTitle(it)), s: SEARCH.strip(T(it.one)).slice(0, 160) })),
+        q, lang: /[\u3400-\u9fff]/.test(q) ? 'zh' : 'en', hits: hits.map((it) => ({ id: it.id, t: SEARCH.strip(askTitle(it)), s: SEARCH.strip(T(it.one)).slice(0, 160) })),
         history: ask.hist.slice(0, -1).filter((t) => t.a).map((t) => ({ q: t.q, a: t.a.slice(0, 600) })),
       }) });
       const d = await r.json().catch(() => ({}));
