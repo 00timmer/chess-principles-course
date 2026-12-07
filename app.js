@@ -1831,6 +1831,128 @@
     }
     return false;
   }
+  /* ---------- 搜索 + 问 AI：右下角一个浮动按钮，一个输入框 ----------
+   * 打字时马上列出相关的课、棋理、分区；按回车（或 ➤）再让 AI 根据这些结果回答。
+   * AI 通过 window.AI_URL（Cloudflare Worker 中转，NVIDIA 的钥匙只存在那里）。没有设置就只搜索。 */
+  const ask = { q: '', hist: [], busy: false, built: false };
+  // 历史：最近 30 次搜索 / 提问（连同 AI 的回答），存在这台设备上
+  const askLog = () => store.get('ask-history') || [];
+  function askRemember(q, a) {
+    const L = askLog().filter((x) => x.q !== q); L.unshift({ q, a: a || (askLog().find((x) => x.q === q) || {}).a || null, d: Date.now() });
+    store.set('ask-history', L.slice(0, 30));
+  }
+  function askIndex() {
+    if (ask.built || !window.SEARCH) return; ask.built = true;
+    const items = [];
+    for (const [g, id, ic, name, desc] of LIB) {
+      if (id === '#vault') continue;
+      items.push({ id: 'lib:' + id, kind: 'lib', ic, title: name, one: desc, boost: g === 'me' ? 1.2 : 1.6 });
+    }
+    for (const [lid, L] of Object.entries(LESSONS)) {
+      const S = SECTIONS.find((x) => x.id === lessonSection[lid]);
+      const body = { zh: '', en: '' };
+      for (const b of L.blocks || []) for (const k of ['zh', 'en']) { const v = b.text || b.html || b.title; if (v) body[k] += ' ' + (typeof v === 'object' ? v[k] || '' : v); }
+      items.push({ id: lid, kind: 'lesson', ic: /^pz/.test(lid) ? '🧩' : '📖', title: L.title, sub: { zh: `${S ? S.name.zh : ''} ${L.node ? L.node.zh : ''}`, en: `${S ? S.name.en : ''} ${L.node ? L.node.en : ''}` }, one: L.oneLine, body });
+    }
+    for (const [cat, list] of Object.entries(window.PRINCIPLES || {})) list.forEach((p, k) => {
+      if (!LESSONS['pr-' + cat]) return;
+      items.push({ id: `pr-${cat}@${k}`, kind: 'pr', ic: '📜', title: { zh: p.zh[0], en: p.en[0] }, sub: LESSONS['pr-' + cat].title, one: { zh: p.zh[1], en: p.en[1] }, body: { zh: p.zh.slice(2).join(' '), en: p.en.slice(2).join(' ') }, boost: 0.9 });
+    });
+    SEARCH.build(items);
+  }
+  function askOpen() {
+    askIndex();
+    let box = document.getElementById('askBox');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'askBox'; box.className = 'askbox';
+      box.innerHTML = `<form class="askf"><input id="askIn" type="search" enterkeyhint="send" autocomplete="off"><button type="submit" class="pri" aria-label="send">➤</button><button type="button" class="askx" data-askx aria-label="close">×</button></form><div class="askbody" id="askBody"></div>`;
+      document.body.appendChild(box);
+      const inp = box.querySelector('#askIn');
+      inp.addEventListener('input', () => { ask.q = inp.value; askRender(); });
+      box.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); ask.q = inp.value.trim(); if (ask.q) askAI(ask.q); inp.blur(); });
+      box.addEventListener('click', (e) => {
+        if (e.target.closest('[data-askx]')) return askClose();
+        const hq = e.target.closest('[data-askhist]');
+        if (hq) { const x = askLog()[+hq.dataset.askhist]; if (!x) return; ask.q = x.q; inp.value = x.q; ask.hist = x.a ? [{ q: x.q, a: x.a }] : []; askRender(); return; }
+        if (e.target.closest('[data-askclear]')) { if (confirm(ZL('清空搜索历史？', 'Clear history?'))) { store.set('ask-history', []); askRender(); } return; }
+        if (e.target.closest('[data-asknew]')) { ask.q = ''; inp.value = ''; ask.hist = []; askRender(); inp.focus(); return; }
+        const a = e.target.closest('[data-askgo]'); if (!a) return;
+        e.preventDefault(); if (ask.q.trim()) askRemember(ask.q.trim()); askClose(); askGo(a.dataset.askgo);
+      });
+    }
+    box.querySelector('#askIn').placeholder = ZL('搜索或提问：比如“让对方难受”“开局”“车残局怎么下”', 'Search or ask: e.g. “pressure”, “openings”, “rook endgames”');
+    box.querySelector('#askIn').value = ask.q;
+    document.body.classList.add('asking'); askRender();
+    box.querySelector('#askIn').focus(); // 要在点按钮的同一下里聚焦，iPad 才会弹出键盘
+  }
+  function askClose() { document.body.classList.remove('asking'); }
+  function askGo(id) {
+    if (id.startsWith('lib:')) {
+      const x = id.slice(4);
+      if (x.startsWith('#')) { location.hash = x; return; }
+      const S = SECTIONS.find((s) => s.id === x); if (!S) return;
+      if (S.special) return showSpecial(x);
+      const first = S.chapters.flatMap((c) => c.topics.flatMap((tp) => tp.lessons)).find((l) => LESSONS[l]);
+      st.section = x; if (first) go(first); return;
+    }
+    location.hash = '#' + id;
+  }
+  const askHits = (q) => (q && window.SEARCH ? SEARCH.query(q, 30) : []);
+  const askTitle = (it) => T(it.title);
+  function askAnswerHTML(a) {
+    // AI 的回答：转义，**粗体**，[[课的id]] 变成链接
+    return esc(a).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[\[([\w@:#-]+)\]\]/g, (m, id) => {
+      const it = id.startsWith('lib:') || id.includes('@') || LESSONS[id] ? (askHits(ask.hist.length ? ask.hist[ask.hist.length - 1].q : '').find((x) => x.id === id) || (LESSONS[id] ? { id, title: LESSONS[id].title } : null)) : null;
+      return it ? `<a href="#" data-askgo="${esc(id)}">${esc(askTitle(it))}</a>` : '';
+    }).replace(/\n/g, '<br>');
+  }
+  function askRender() {
+    const body = document.getElementById('askBody'); if (!body) return;
+    const q = ask.q.trim(), hits = askHits(q);
+    let h = '';
+    for (const t of ask.hist) h += `<div class="askq">${esc(t.q)}</div><div class="aska">${t.err ? `<span class="muted">${esc(t.err)}</span>` : t.a == null ? `<span class="muted">${ZL('AI 正在想…', 'Thinking…')}</span>` : askAnswerHTML(t.a)}</div>`;
+    if (ask.hist.length) h = `<div class="askh"><button type="button" class="asknew" data-asknew>＋ ${ZL('新问题', 'New question')}</button></div>` + h;
+    if (!q && !ask.hist.length) {
+      h += `<p class="muted">${ZL('打字就会列出相关的内容；按回车，AI 会根据课程内容回答（很专业的问题会建议去问老师）。', 'Type to see matching pages; press Enter and the AI answers from the course (very technical questions: ask a coach).')}</p>`;
+      const L = askLog();
+      if (L.length) h += `<div class="askh">🕘 ${ZL('历史', 'History')} <button type="button" class="askclr" data-askclear>${ZL('清空', 'Clear')}</button></div>` + L.map((x, i) => `<button type="button" class="askhi" data-askhist="${i}"><span>${x.a ? '🤖' : '🔍'}</span>${esc(x.q)}<span class="muted">${new Date(x.d).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en', { month: 'numeric', day: 'numeric' })}</span></button>`).join('');
+    }
+    if (q) {
+      h += `<div class="askh">${ZL(`找到 ${hits.length} 个相关内容`, `${hits.length} matches`)}</div>`;
+      if (!hits.length) h += `<p class="muted">${ZL('没找到。换个说法试试，或者按回车问 AI。', 'Nothing found. Try other words, or press Enter to ask the AI.')}</p>`;
+      for (const it of hits) {
+        const sn = SEARCH.snippet(T(it.one) + ' ' + T(it.body || ''), q);
+        const where = it.kind === 'lib' ? ZL('分区', 'Section') : it.sub ? SEARCH.strip(T(it.sub)) : '';
+        h += `<a href="#" class="askr" data-askgo="${esc(it.id)}"><span class="aic">${it.ic || '📖'}</span><span><b>${esc(askTitle(it))}</b>${where ? ` <span class="muted">· ${esc(where)}</span>` : ''}<span class="asks">${esc(sn.pre)}<mark>${esc(sn.mark)}</mark>${esc(sn.post)}</span></span></a>`;
+      }
+    }
+    body.innerHTML = h;
+  }
+  async function askAI(q) {
+    const hits = askHits(q).slice(0, 8);
+    const turn = { q, a: null }; ask.hist.push(turn); if (ask.hist.length > 4) ask.hist.shift();
+    askRemember(q);
+    askRender(); document.getElementById('askBody').scrollTop = 0;
+    if (!window.AI_URL) { turn.err = ZL('AI 还没接上（需要先部署中转服务）。下面是搜索结果。', 'AI isn’t connected yet. Search results below.'); return askRender(); }
+    try {
+      const r = await fetch(window.AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+        q, lang, hits: hits.map((it) => ({ id: it.id, t: SEARCH.strip(askTitle(it)), s: SEARCH.strip(T(it.one)).slice(0, 160) })),
+        history: ask.hist.slice(0, -1).filter((t) => t.a).map((t) => ({ q: t.q, a: t.a.slice(0, 600) })),
+      }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.a) throw new Error(d.error || r.status);
+      turn.a = d.a; askRemember(q, d.a);
+    } catch (e) { turn.err = ZL('AI 暂时连不上，请稍后再试。下面是搜索结果。', 'Couldn’t reach the AI. Search results below.'); }
+    askRender();
+  }
+  {
+    const fab = document.createElement('button'); fab.id = 'askFab'; fab.className = 'askfab'; fab.setAttribute('aria-label', '搜索 / 问 AI'); fab.textContent = '🔍';
+    fab.addEventListener('click', () => (document.body.classList.contains('asking') ? askClose() : askOpen()));
+    document.body.appendChild(fab);
+    // 点框外面任何地方就收起来
+    document.addEventListener('pointerdown', (e) => { if (document.body.classList.contains('asking') && !e.target.closest('#askBox, #askFab')) askClose(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') askClose(); if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); askOpen(); } });
+  }
   function libClick(e) {
     const a = e.target.closest('[data-libsec]'); if (!a) return false;
     e.preventDefault();
