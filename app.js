@@ -38,6 +38,49 @@
   const cloud = { db: null, uid: null, state: 'local', at: 0, t: 0, busy: false, again: false, pend: null, deleted: [] };
   const isEmptyProg = (d) => !d || (!Object.keys(d.visited || {}).length && !Object.keys(d.srs || {}).length && !Object.keys(d.solved || {}).length);
   const cloudDoc = (id) => cloud.db.doc(`data/users/${cloud.uid}/${id}`);
+  /* 两台设备的进度合在一起（不是整份谁新用谁）：读过的课、做过的题、复习卡、每天的记录都保留。
+   * 复习卡：同一张卡用最后复习的那一份。清空过（_rsrs / _rall / _rl[课]）就把清空以前的旧数据去掉，免得又冒出来。 */
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  function mergeDeep(n, o) { if (!isObj(n) || !isObj(o)) return n === undefined ? o : n; const r = { ...o }; for (const k of Object.keys(n)) r[k] = k in o ? mergeDeep(n[k], o[k]) : n[k]; return r; }
+  const byKey = (n, o, pick) => { const r = { ...(o || {}) }; for (const k of Object.keys(n || {})) r[k] = k in r ? pick(n[k], r[k]) : n[k]; return r; };
+  const unionBy = (n, o, key, pick) => { const m = new Map(); for (const x of o || []) m.set(key(x), x); for (const x of n || []) { const k = key(x); m.set(k, m.has(k) ? pick(x, m.get(k)) : x); } return [...m.values()]; };
+  const maxRec = (a, b) => { const r = { ...b }; for (const k of Object.keys(a)) { const x = a[k], y = b[k]; r[k] = typeof x === 'number' && typeof y === 'number' ? Math.max(x, y) : Array.isArray(x) && Array.isArray(y) ? [...new Set([...y, ...x].map((v) => JSON.stringify(v)))].map((v) => JSON.parse(v)) : x; } return r; };
+  function dropReset(X, T) { // 按另一边记下的“清空时间”去掉 X 里更早的数据
+    const old = (X._rev || 0) < T.all, oldS = (X._rev || 0) < T.srs;
+    if (T.srs) { X.srs = Object.fromEntries(Object.entries(X.srs || {}).filter(([, c]) => (c && c.last || 0) >= T.srs || (!c.last && !oldS))); if (oldS) { X.revlog = {}; X.cards = {}; } }
+    if (T.all) {
+      X.visited = Object.fromEntries(Object.entries(X.visited || {}).filter(([, t]) => typeof t === 'number' ? t >= T.all : !old));
+      X.think = (X.think || []).filter((r) => (r.d || 0) >= T.all); X.reviews = (X.reviews || []).filter((r) => (r.at || r.id || 0) >= T.all);
+      if (old) { X.solved = {}; X.fey = {}; X.days = {}; }
+    }
+    for (const [lid, t] of Object.entries(T.rl)) {
+      if (X.visited && typeof X.visited[lid] === 'number' && X.visited[lid] < t) delete X.visited[lid];
+      if ((X._rev || 0) < t) { if (X.fey) delete X.fey[lid]; if (X.solved) for (const k of Object.keys(X.solved)) if (k.startsWith(lid + '#')) delete X.solved[k]; }
+    }
+  }
+  function mergeProg(a, b) {
+    if (!isObj(a) || isEmptyProg(a)) return b; if (!isObj(b) || isEmptyProg(b)) return a;
+    a = JSON.parse(JSON.stringify(a)); b = JSON.parse(JSON.stringify(b));
+    const T = { srs: Math.max(a._rsrs || 0, b._rsrs || 0), all: Math.max(a._rall || 0, b._rall || 0), rl: byKey(a._rl, b._rl, Math.max) };
+    dropReset(a, T); dropReset(b, T);
+    const [N, O] = (a._rev || 0) >= (b._rev || 0) ? [a, b] : [b, a];
+    const r = mergeDeep(N, O);
+    r.srs = byKey(N.srs, O.srs, (x, y) => ((x && x.last) || 0) > ((y && y.last) || 0) || (((x && x.last) || 0) === ((y && y.last) || 0) && ((x && x.reps) || 0) >= ((y && y.reps) || 0)) ? x : y);
+    r.revlog = byKey(N.revlog, O.revlog, maxRec); r.days = byKey(N.days, O.days, maxRec);
+    r.visited = byKey(N.visited, O.visited, (x, y) => (typeof x === 'number' && typeof y === 'number' ? Math.min(x, y) : x));
+    r.guess = byKey(N.guess, O.guess, (x, y) => Math.max(+x || 0, +y || 0));
+    r.think = unionBy(N.think, O.think, (x) => x.d, (x) => x).sort((x, y) => (x.d || 0) - (y.d || 0)).slice(-200);
+    r.reviews = unionBy(N.reviews, O.reviews, (x) => String(x.id), (x, y) => ((x.at || 0) >= (y.at || 0) ? x : y));
+    if (isObj(N.gameGoals) && isObj(O.gameGoals)) r.gameGoals = N.gameGoals.d === O.gameGoals.d ? { ...N.gameGoals, items: unionBy(N.gameGoals.items, O.gameGoals.items, (x) => JSON.stringify(x), (x) => x) } : (N.gameGoals.d >= O.gameGoals.d ? N.gameGoals : O.gameGoals);
+    for (const k of ['pzRating', 'revCfg', 'thinkType', 'thinkBudget', 'cards']) if (k in N) r[k] = N[k];
+    r._rsrs = T.srs || undefined; r._rall = T.all || undefined; r._rl = Object.keys(T.rl).length ? T.rl : undefined;
+    r._rev = Math.max(a._rev || 0, b._rev || 0);
+    return JSON.parse(JSON.stringify(r));
+  }
+  window.__mergeProg = mergeProg; // 测试用
+  const sameProg = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  // 把合并的结果放进正在用的进度里（不刷新页面）
+  function adoptProg(m) { for (const k of Object.keys(prog)) if (!(k in m)) delete prog[k]; Object.assign(prog, m); try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (e) { /* ignore */ } }
   const metaOf = (x) => ({ id: x.id, name: x.name, learner: x.learner || '', created: x.created || 0, last: x.last || 0, askedWho: !!x.askedWho });
   async function cloudPush() {
     if (!cloud.db) return;
@@ -53,7 +96,10 @@
         try { localStorage.setItem('mastery-profiles', JSON.stringify(profiles)); } catch (e) { /* ignore */ }
       }
       await cloudDoc('index').set({ profiles: profiles.map(metaOf), deleted: cloud.deleted.slice(-200), rev: Date.now() });
-      const cur = store.get(PKEY, {});
+      let cur = store.get(PKEY, {});
+      // 先把云端（别的设备）的进度合进来，再上传，谁的都不丢
+      const there = await cloudDoc(profId).get();
+      if (there.exists) { let o = null; try { o = JSON.parse(there.data().json); } catch (e) { /* ignore */ } if (o) { const m = mergeProg(cur, o); if (!sameProg(m, cur)) { m._rev = Date.now(); adoptProg(m); cur = m; } } }
       await cloudDoc(profId).set({ rev: cur._rev || 0, json: JSON.stringify(cur) });
       cloud.state = 'ok'; cloud.at = Date.now();
     } catch (err) { cloud.state = err && err.code === 'invalid_argument' ? 'toobig' : 'err'; }
@@ -105,6 +151,8 @@
         if (r && (r.created || 0) !== (l.created || 0)) {
           // 两台设备各自建了同名编号的存档（比如都叫 p1）：本机这个是空的就不要了，否则换个编号保留
           if (isEmptyProg(local)) { force.add(l.id); changed = true; continue; }
+          // 同一个人（同名或同一个学的人）在不同设备上的存档：合成一个，进度合在一起
+          if ((l.learner && l.learner === r.learner) || l.name === r.name) { if ((l.last || 0) > (r.last || 0)) Object.assign(r, metaOf(l), { created: r.created }); changed = true; continue; }
           const nid = 'p' + (l.created || Date.now()); store.set('mastery-progress:' + nid, local); try { localStorage.removeItem('mastery-progress:' + l.id); } catch (e) { /* ignore */ }
           if (profId === l.id) store.set('mastery-profile', nid);
           merged.push({ ...l, id: nid }); changed = true; continue;
@@ -118,7 +166,9 @@
         const snap = await cloudDoc(m.id).get(); if (!snap.exists) continue;
         const local = store.get('mastery-progress:' + m.id, null);
         // 本机是空的（新设备刚打开时会自动存一次，时间比云端新，但什么都没有）就用云端的，不要拿空的盖掉
-        if (!local || force.has(m.id) || isEmptyProg(local) || (snap.data().rev || 0) > (local._rev || 0)) { try { store.set('mastery-progress:' + m.id, JSON.parse(snap.data().json)); if (m.id === profId) changed = true; } catch (e) { /* ignore */ } }
+        let there = null; try { there = JSON.parse(snap.data().json); } catch (e) { continue; }
+        const next = !local || force.has(m.id) || isEmptyProg(local) ? there : mergeProg(local, there);
+        if (!sameProg(next, local)) { if (m.id === profId) { adoptProg(next); changed = true; } else store.set('mastery-progress:' + m.id, next); } // 正在用的存档：内存里的也换掉，免得旧的又被存回去
       }
       if (!merged.length) merged.push(...profiles.map(metaOf));
       if (changed || merged.length !== profiles.length) {
@@ -133,12 +183,17 @@
       cloud.state = 'ok'; cloud.at = Date.now(); showCloud();
       await cloudPush();
       // 别的设备改了这个存档：回到这个页面（切回来、解锁）时再拿新的，不打断正在做的事
-      cloudDoc(profId).onSnapshot((snap) => { if (snap.exists && !snap.metadata.hasPendingWrites && (snap.data().rev || 0) > (prog._rev || 0) + 1000) cloud.pend = snap.data(); }, () => {});
+      // 别的设备有新进度：马上合进来（不打断）；回到这个页面时再刷新显示
+      cloudDoc(profId).onSnapshot((snap) => {
+        if (!snap.exists || snap.metadata.hasPendingWrites) return; // 不比时间（两台设备的钟可能不准），直接合并，一样就什么都不做
+        let o = null; try { o = JSON.parse(snap.data().json); } catch (e) { return; }
+        const m = mergeProg(JSON.parse(JSON.stringify(prog)), o);
+        if (!sameProg(m, prog)) { adoptProg(m); if (document.visibilityState !== 'visible') cloud.pend = true; }
+      }, () => {});
       document.addEventListener('visibilitychange', async () => {
         if (document.visibilityState !== 'visible') return;
         if (cloud.db.poll) await cloud.db.poll(); // 公开版没有实时推送：回到页面时问一下
         if (!cloud.pend) return;
-        try { store.set(PKEY, JSON.parse(cloud.pend.json)); } catch (e) { return; }
         cloud.pend = null; location.reload();
       });
     } catch (err) { cloud.state = 'err'; showCloud(); }
@@ -1125,8 +1180,8 @@
     if (rs) {
       const all = rs.dataset.rreset === 'all';
       if (!confirmTwice(rs, 'reset-' + rs.dataset.rreset)) return true;
-      prog.srs = {}; prog.revlog = {}; prog.cards = {};
-      if (all) { prog.visited = {}; prog.solved = {}; prog.fey = {}; prog.think = []; prog.reviews = []; prog.days = {}; }
+      prog.srs = {}; prog.revlog = {}; prog.cards = {}; prog._rsrs = Date.now();
+      if (all) { prog.visited = {}; prog.solved = {}; prog.fey = {}; prog.think = []; prog.reviews = []; prog.days = {}; prog._rall = Date.now(); }
       CARDS = null;
       saveProg(); rv.queue = null; rv.cs = null; rv.view = 'today';
       renderReview(); renderTabs();
@@ -1610,6 +1665,7 @@
     if (e.target.closest('[data-pgadd]')) { pg.edit.moments.push({}); renderPostgame(); return true; }
     if (e.target.closest('[data-pgsave]')) {
       const i = prog.reviews.findIndex((x) => x.id === pg.edit.id);
+      pg.edit.at = Date.now();
       if (i >= 0) prog.reviews[i] = pg.edit; else { prog.reviews.push(pg.edit); logDay('pg'); }
       saveProg(); pg.edit = null; CARDS = null; rv.queue = null; renderPostgame(); renderTabs(); return true;
     }
@@ -2464,7 +2520,7 @@
     if (rs) {
       const lid = rs.dataset.reset;
       if (!confirmTwice(rs, 'lesson-' + lid)) return;
-      delete prog.visited[lid]; delete prog.fey[lid];
+      delete prog.visited[lid]; delete prog.fey[lid]; (prog._rl = prog._rl || {})[lid] = Date.now();
       for (const k of Object.keys(prog.solved)) if (k.startsWith(lid + '#')) delete prog.solved[k];
       saveProg(); renderLesson(); renderNav(); activate(st.active, false);
       return;
