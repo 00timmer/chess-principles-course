@@ -60,26 +60,40 @@
     cloud.busy = false; showCloud();
     if (cloud.again) { cloud.again = false; window.__cloudDirty(); }
   }
-  window.__cloudDirty = () => { if (!cloud.db) return; clearTimeout(cloud.t); cloud.t = setTimeout(cloudPush, 4000); };
+  window.__cloudDirty = () => { if (!cloud.db) return; clearTimeout(cloud.t); cloud.t = setTimeout(cloudPush, cloud.kind === 'vault' ? 6000 : 4000); };
+  // 公开版：关页面、切到别的应用前，把还没传的改动马上传上去
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloud.kind === 'vault' && cloud.t) { clearTimeout(cloud.t); cloud.t = 0; cloudPush(); } });
   function showCloud() { const el = document.getElementById('cloudSt'); if (el) el.innerHTML = cloudLine(); }
   function cloudLine() {
     const zh = lang === 'zh';
+    if (cloud.state === 'ok' && cloud.kind === 'vault') return zh ? '☁️ 已同步：所有用家长密码解锁过的设备都用这份存档（加密保存）' : '☁️ Synced: every device unlocked with the parent password shares this save (encrypted)';
     if (cloud.state === 'ok') return zh ? '☁️ 已同步：登录同一个 claude.ai 账号的设备都能看到这个存档' : '☁️ Synced: any device signed in to the same claude.ai account sees this save';
     if (cloud.state === 'connecting') return zh ? '☁️ 正在同步…' : '☁️ Syncing…';
     if (cloud.state === 'toobig') return zh ? '⚠️ 存档太大，云端同步失败（本机的进度还在）' : '⚠️ Save too large to sync (progress on this device is kept)';
     if (cloud.state === 'err') return zh ? '⚠️ 暂时同步不了，稍后自动再试（本机的进度还在）' : '⚠️ Can’t sync right now; will retry (progress on this device is kept)';
     return window.claude ? (zh ? '📱 只存在这台设备：在 claude.ai 登录（右上角 Sign in）以后，多台设备就能用同一个存档' : '📱 On this device only: sign in to claude.ai (top right) to share saves across devices') : '';
   }
+  // 公开版（GitHub）：用家长密码解锁过的设备，用 Cloudflare 上加密的保险箱同步（见 sync.js）
+  async function vaultSyncDb() {
+    let k = null; try { k = localStorage.getItem('vault-key'); } catch (e) { /* ignore */ }
+    if (!k || !window.__vault || window.__vault.state !== 'open' || !window.VAULT_SYNC || !window.AI_URL || !window.crypto || !crypto.subtle) return null;
+    try { return await window.VAULT_SYNC.make(k, window.AI_URL); } catch (e) { return null; }
+  }
   async function cloudStart() {
-    if (!window.claude || !window.claude.use) return;
-    let db = null, user = null;
+    let db = null, user = null, uid = null;
+    if (!window.claude || !window.claude.use) {
+      db = await vaultSyncDb(); if (!db) return;
+      cloud.kind = 'vault'; uid = 'box';
+    } else {
     // 没登录 claude.ai 时，claude.ai 会在页面最下面盖一个 “Sign in to see this artifact's data” 的框：把底部标签栏抬到它上面
     try { [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]); } catch (err) { document.body.classList.add('signedout'); return; }
-    let uid = null; try { uid = user && await user.id(); } catch (e) { /* 没登录 */ }
+    try { uid = user && await user.id(); } catch (e) { /* 没登录 */ }
     if (!db || !uid) { document.body.classList.add('signedout'); showCloud(); return; }
     document.body.classList.remove('signedout');
+    }
     cloud.db = db; cloud.uid = uid; cloud.state = 'connecting'; showCloud();
     let changed = false;
+    const force = new Set(); // 本机这个编号的存档不算数（新设备自动建的空存档）：云端的一定要拿下来
     try {
       const idx = await cloudDoc('index').get();
       const R = idx.exists ? (idx.data().profiles || []) : [], D = new Set(idx.exists ? (idx.data().deleted || []) : []);
@@ -90,20 +104,21 @@
         const r = merged.find((x) => x.id === l.id), local = store.get('mastery-progress:' + l.id, {});
         if (r && (r.created || 0) !== (l.created || 0)) {
           // 两台设备各自建了同名编号的存档（比如都叫 p1）：本机这个是空的就不要了，否则换个编号保留
-          if (isEmptyProg(local)) { changed = true; continue; }
+          if (isEmptyProg(local)) { force.add(l.id); changed = true; continue; }
           const nid = 'p' + (l.created || Date.now()); store.set('mastery-progress:' + nid, local); try { localStorage.removeItem('mastery-progress:' + l.id); } catch (e) { /* ignore */ }
           if (profId === l.id) store.set('mastery-profile', nid);
           merged.push({ ...l, id: nid }); changed = true; continue;
         }
         if (r) { if ((l.last || 0) > (r.last || 0)) Object.assign(r, metaOf(l)); else if (JSON.stringify(metaOf(r)) !== JSON.stringify(metaOf(l))) changed = true; continue; }
-        if (isEmptyProg(local) && merged.length && l.id === 'p1' && /^(存档|Save) 1$/.test(l.name)) { changed = true; continue; } // 新设备上自动建的空存档
+        if (isEmptyProg(local) && merged.length && l.id === 'p1' && /^(存档|Save) 1$/.test(l.name)) { force.add(l.id); changed = true; continue; } // 新设备上自动建的空存档
         merged.push(metaOf(l));
       }
       // 每个存档：云端更新就拿下来
       for (const m of merged) {
         const snap = await cloudDoc(m.id).get(); if (!snap.exists) continue;
         const local = store.get('mastery-progress:' + m.id, null);
-        if (!local || (snap.data().rev || 0) > (local._rev || 0)) { try { store.set('mastery-progress:' + m.id, JSON.parse(snap.data().json)); if (m.id === profId) changed = true; } catch (e) { /* ignore */ } }
+        // 本机是空的（新设备刚打开时会自动存一次，时间比云端新，但什么都没有）就用云端的，不要拿空的盖掉
+        if (!local || force.has(m.id) || isEmptyProg(local) || (snap.data().rev || 0) > (local._rev || 0)) { try { store.set('mastery-progress:' + m.id, JSON.parse(snap.data().json)); if (m.id === profId) changed = true; } catch (e) { /* ignore */ } }
       }
       if (!merged.length) merged.push(...profiles.map(metaOf));
       if (changed || merged.length !== profiles.length) {
@@ -119,8 +134,10 @@
       await cloudPush();
       // 别的设备改了这个存档：回到这个页面（切回来、解锁）时再拿新的，不打断正在做的事
       cloudDoc(profId).onSnapshot((snap) => { if (snap.exists && !snap.metadata.hasPendingWrites && (snap.data().rev || 0) > (prog._rev || 0) + 1000) cloud.pend = snap.data(); }, () => {});
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState !== 'visible' || !cloud.pend) return;
+      document.addEventListener('visibilitychange', async () => {
+        if (document.visibilityState !== 'visible') return;
+        if (cloud.db.poll) await cloud.db.poll(); // 公开版没有实时推送：回到页面时问一下
+        if (!cloud.pend) return;
         try { store.set(PKEY, JSON.parse(cloud.pend.json)); } catch (e) { return; }
         cloud.pend = null; location.reload();
       });
