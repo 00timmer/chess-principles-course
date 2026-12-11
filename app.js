@@ -762,8 +762,8 @@
     before: [PZ('只看要用的开局的<b>计划卡</b>（开局之后干什么），不学新开局、新课：{PC}', 'Read only the <b>plan cards</b> for the openings you’ll play; no new openings or lessons: {PC}'), PZ('知道对手的话：看看他常走的开局，再看一遍对应的计划卡', 'If you know the opponent: check his usual openings, reread the matching plan card'), PZ('准备好：记谱纸、笔、水、零食', 'Pack: scoresheet, pen, water, snacks'), PZ('早点睡', 'Sleep early')],
     hour: [
       PZ('<b>开赛前 60 分钟</b>（例如 10 点比赛，9:00）：做 8 道简单热身题（5–8 分钟，下面的按钮）', '<b>60 min before</b> (e.g. 9:00 for a 10:00 game): 8 easy warm-up puzzles (5–8 min, button below)'),
-      PZ('<b>50 分钟前</b>（9:10）：念三张口诀（3 分钟）：<a href="#pregame" data-pgjump="0">① 每步三问</a> → <a href="#pregame" data-pgjump="2">🧭 思考流程</a> → <a href="#pregame" data-pgjump="5">⏱ 时间口诀</a>', '<b>50 min before</b> (9:10): read three rhymes (3 min): <a href="#pregame" data-pgjump="0">the three questions</a> → <a href="#pregame" data-pgjump="2">the thinking routine</a> → <a href="#pregame" data-pgjump="5">the clock rhyme</a>'),
-      PZ('<b>45 分钟前</b>（9:15）：看这盘要走的开局：执白看 <a href="#pregame" data-pgjump="11">♗ 卡塔兰</a>，执黑看 <a href="#pregame" data-pgjump="12">♞ 卡罗-康</a>；再看一眼它的<b>计划卡</b>（开局之后干什么）：{PC}', '<b>45 min before</b> (9:15): your opening: White <a href="#pregame" data-pgjump="11">Catalan</a>, Black <a href="#pregame" data-pgjump="12">Caro-Kann</a>; then its <b>plan card</b> (what to do after the opening): {PC}'),
+      PZ('<b>50 分钟前</b>（9:10）：念三张口诀（3 分钟）：<a href="#pregame" data-pgjump="0">① 每步三问</a> → <a href="#pregame" data-pgjump="2">🧭 思考流程</a> → <a href="#pregame" data-pgjump="6">⏱ 时间口诀</a>', '<b>50 min before</b> (9:10): read three rhymes (3 min): <a href="#pregame" data-pgjump="0">the three questions</a> → <a href="#pregame" data-pgjump="2">the thinking routine</a> → <a href="#pregame" data-pgjump="6">the clock rhyme</a>'),
+      PZ('<b>45 分钟前</b>（9:15）：看这盘要走的开局：执白看 <a href="#pregame" data-pgjump="12">♗ 卡塔兰</a>，执黑看 <a href="#pregame" data-pgjump="13">♞ 卡罗-康</a>；再看一眼它的<b>计划卡</b>（开局之后干什么）：{PC}', '<b>45 min before</b> (9:15): your opening: White <a href="#pregame" data-pgjump="12">Catalan</a>, Black <a href="#pregame" data-pgjump="13">Caro-Kann</a>; then its <b>plan card</b> (what to do after the opening): {PC}'),
       PZ('<b>40 分钟前</b>（9:20）：选好这盘的 1–2 个目标（下面），写在记谱纸的角上', '<b>40 min before</b> (9:20): pick 1–2 goals (below) and write them on the corner of the scoresheet'),
       PZ('<b>30 分钟前</b>（9:30）：<b>停止看棋</b>。上厕所、喝水、吃点东西；提前 10 分钟到座位，深呼吸三次', '<b>30 min before</b> (9:30): <b>stop studying</b>. Toilet, water, a snack; be seated 10 minutes early; three deep breaths'),
     ],
@@ -796,14 +796,15 @@
     const TRIG = [
       ['每一步（几秒钟）', 'Every move (a few seconds)', [0, 1]],
       ['关键时刻（对方威胁、要换子、要突破、局面复杂）', 'Critical moments (a threat, a trade, a break, a complex position)', [2]],
-      ['棋盘上能吃子', 'A capture is possible', [8]],
-      ['能换子', 'A trade is possible', [7]],
-      ['前 10–12 步', 'Moves 1–12', [3, 4, 11, 12]],
-      ['第 20 步、第 30 步看钟', 'Clock checks at moves 20 and 30', [5]],
-      ['已经领先', 'You are ahead', [6]],
-      ['后换掉了 / 子很少了', 'Queens off / few pieces left', [10]],
-      ['对方王不安全、子没保护', 'His king is weak or pieces are loose', [9]],
-      ['下完以后（再去“赛后复盘”填表）', 'After the game (then fill in “Post-game review”)', [13]],
+      ['棋盘上能吃子', 'A capture is possible', [9]],
+      ['能换子', 'A trade is possible', [8]],
+      ['前 10–12 步', 'Moves 1–12', [3, 4, 12, 13]],
+      ['开局走完、不知道下一步干什么', 'Opening over, no idea what to do next', [5, 12, 13]],
+      ['第 20 步、第 30 步看钟', 'Clock checks at moves 20 and 30', [6]],
+      ['已经领先', 'You are ahead', [7]],
+      ['后换掉了 / 子很少了', 'Queens off / few pieces left', [11]],
+      ['对方王不安全、子没保护', 'His king is weak or pieces are loose', [10]],
+      ['下完以后（再去“赛后复盘”填表）', 'After the game (then fill in “Post-game review”)', [14]],
     ];
     const pgName = (i) => (P[i] ? `<a href="#pregame" data-pgjump="${i}">${P[i].icon} ${esc(T(P[i].title))}</a>` : '');
     h += pregamePrep();
