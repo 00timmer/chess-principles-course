@@ -27,7 +27,7 @@
     {
       title: Z(`想法：先挡住对方的威胁`, `Idea: stop their threat first`),
       goal: Z(`在继续进攻前，先找出对方在威胁什么，用一步棋挡住它。`, `Before pushing your attack, find what they're threatening and stop it with one move.`),
-      why: Z(`落后的一方会拼命找反击；<b>只看自己的进攻</b>，是大优变和棋、甚至变输棋的头号原因（一位 1600 分学生 27%）。`, `A losing opponent hunts for counterplay; <b>looking only at your own attack</b> is the top way to blow a win (27% of one 1600 student’s big mistakes).`),
+      why: Z(`落后的一方会拼命找反击；<b>只看自己的进攻</b>，是大优变和棋、甚至变输棋的头号原因（一位 1600 分学生 29%）。`, `A losing opponent hunts for counterplay; <b>looking only at your own attack</b> is the top way to blow a win (29% of one 1600 student’s big mistakes).`),
       benefit: Z(`优势保住了，对方的最后机会被掐掉，赢棋变得很稳。`, `Your advantage survives and their last chance is gone, so the win becomes safe.`),
       cost: Z(`防守会慢一步，进攻可能失去势头；最好找一步<b>既防守又有威胁</b>的棋。`, `Defending costs a tempo and the attack may lose steam; best is a move that <b>defends and threatens</b> at once.`),
     },
@@ -57,7 +57,7 @@
     {
       title: Z(`想法：防守时先看对方的将杀`, `Idea: see their mate before it happens`),
       goal: Z(`每走一步前，先看对方有没有将军和将杀威胁。`, `Before each move, check whether the opponent has checks or mating threats.`),
-      why: Z(`一位 1600 分学生最近 9 个月有 9 局慢棋是被将杀的；<b>多数时候不是算错，而是根本没看自己的王</b>。`, `9 of one 1600 student’s rapid losses in the last 9 months were checkmates; <b>usually it wasn't miscalculation but not looking at his own king at all</b>.`),
+      why: Z(`一位 1600 分学生最近 10 个月有 9 局慢棋是被将杀的；<b>多数时候不是算错，而是根本没看自己的王</b>。`, `9 of one 1600 student’s rapid losses in the last 10 months were checkmates; <b>usually it wasn't miscalculation but not looking at his own king at all</b>.`),
       benefit: Z(`一盘赢棋不会因为一步将杀突然输掉。`, `A won game can't be lost in one move to a mate you never saw.`),
       cost: Z(`每步多看几秒；有时要花一步给王“透气”（h3），进攻会慢一点。`, `A few extra seconds per move, and sometimes a tempo spent on king air (h3), which slows your attack.`),
     },
@@ -163,7 +163,7 @@
       title: Z(`想法：时间花在关键时刻`, `Idea: spend time at critical moments`),
       goal: Z(`开局和明显的棋快走，把时间留给威胁、交换、局面转折和弃子。`, `Play the opening and obvious moves fast; save time for threats, trades, turning points and sacrifices.`),
       why: Z(`时间像零花钱：<b>小东西省着花，钱留给大东西</b>；一盘棋的输赢通常只取决于几个关键时刻。`, `Time is like pocket money: <b>spend little on small things, save for the big purchase</b>; a game is usually decided at a few key moments.`),
-      benefit: Z(`关键时刻有时间想清楚，也不会在最后几步因为超时或乱走输掉（一位 1600 分学生最近 9 个月 13 局慢棋超时）。`, `You can think clearly when it matters and won't lose on time or blunder at the end (13 of one 1600 student’s rapid losses in 9 months were on time).`),
+      benefit: Z(`关键时刻有时间想清楚，也不会在最后几步因为超时或乱走输掉（一位 1600 分学生最近 10 个月 13 局慢棋超时）。`, `You can think clearly when it matters and won't lose on time or blunder at the end (13 of one 1600 student’s rapid losses in 9 months were on time).`),
       cost: Z(`快走的棋偶尔会漏掉东西；判断“哪步关键”本身也要练，判断错了就把时间花错地方。`, `Fast moves occasionally miss something, and judging which moment is critical takes practice; misjudge it and time goes to the wrong place.`),
     },
     {
@@ -176,7 +176,7 @@
     {
       title: Z(`想法：王的 10 秒检查`, `Idea: the 10-second king check`),
       goal: Z(`每到关键时刻先查自己的王：攻击者几个、对方的将军、透气孔、对方后的距离。`, `At every critical moment, check your king first: attackers, their checks, king air, how close their queen is.`),
-      why: Z(`被将杀最常见的原因<b>不是算错，而是没看自己的王</b>（一位 1600 分学生最近 9 个月 9 局被将杀）。`, `The most common cause of getting mated is <b>not miscalculation but not looking at your own king</b> (9 of one 1600 student’s losses in 9 months were mates).`),
+      why: Z(`被将杀最常见的原因<b>不是算错，而是没看自己的王</b>（一位 1600 分学生最近 10 个月 9 局被将杀）。`, `The most common cause of getting mated is <b>not miscalculation but not looking at your own king</b> (9 of one 1600 student’s losses in 9 months were mates).`),
       benefit: Z(`10 秒就能挡住大部分杀棋，像底线杀这种一步就输的事故基本不再发生。`, `Ten seconds stops most mates; one-move disasters like back-rank mate almost disappear.`),
       cost: Z(`每次 10 秒累计起来要花时间；为王留透气孔（h3）也要多走一步。`, `Ten seconds each time adds up on the clock, and giving the king air (h3) costs a move.`),
     },

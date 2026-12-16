@@ -10,6 +10,7 @@
     ...(true ? [{
       tab: true, id: 'evan', name: Z('开局实战', 'Repertoire'),
       chapters: [
+        { name: Z('来自他最近 10 个月的 125 局 rapid', 'From his last 10 months: 125 rapid games'), topics: topics(['ev-notebook']) },
         { name: Z('① 时间紧张时出错', '① Mistakes in time trouble'), topics: topics(['p-clock', 'ev-time', 'p-opp', 'p-routine', 'pc-catalan', 'pc-kan', 'pc-carokann', 'pz-mix']) },
         { name: Z('② 赢棋没赢下来', '② Throwing away won positions'), topics: topics(['p-win', 'pz-defend', 'pr-defense', 'p-pressure', 'p-trade', 'eg-transition']) },
         { name: Z('③ 残局', '③ Endgames'), topics: topics(['pr-endgame', 'e-active-king', 'e-opposition', 'e-keysquares', 'e-square', 'eg-rook-active', 'pz-pawn-end', 'pz-rook-end']) },
